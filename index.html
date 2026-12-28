@@ -86,6 +86,24 @@ td.n{font-variant-numeric:tabular-nums}
 .pcard ol{margin:10px 0 0;padding-inline-start:1.4em}
 .pcard ol button{font:inherit;background:none;border:0;padding:4px 0;color:var(--ink);cursor:pointer;text-align:start;text-decoration:underline;text-underline-offset:3px}
 .pre.fun{display:flex;flex-wrap:wrap;gap:8px}
+.ptabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px;border-bottom:2px solid var(--rule)}
+.ptabs button{font:700 15px "Noto Sans JP",sans-serif;min-height:44px;padding:8px 16px;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;background:none;color:var(--sub);cursor:pointer}
+.ptabs button[aria-selected=true]{color:var(--acc);border-bottom-color:var(--acc)}
+.ptabs button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.rkctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:4px 14px;align-items:end}
+.rkctl label{display:block;font-size:13px;color:var(--sub);margin:0 0 8px}
+.rkctl select{background:var(--bg);color:var(--ink);border-color:var(--rule);margin-top:2px}
+.rkctl .go,#qz .go,.gacha .go{width:100%;font:700 15px "Noto Sans JP",sans-serif;min-height:44px;border-radius:8px;border:1px solid var(--acc);background:var(--acc);color:#fff;cursor:pointer;margin-bottom:8px}
+.rkctl .go:disabled{opacity:.45;cursor:not-allowed}
+#rkTab td.n{white-space:nowrap}
+#rkTab .rk{font:700 18px "Barlow Condensed",sans-serif;width:2.2em}
+#rkTab tr:nth-child(1) .rk{color:var(--acc)}
+.qz{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:10px 0}
+@media(max-width:600px){.qz{grid-template-columns:1fr}}
+.qz button{font:15px/1.5 "Noto Sans JP",sans-serif;text-align:start;padding:12px 14px;border-radius:10px;border:2px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer;min-height:96px}
+.qz button b{display:block;font-size:16px;margin-bottom:4px}
+.qz button.win{border-color:var(--good)}.qz button.lose{opacity:.75}
+.qz button:disabled{cursor:default}
 tr.stock td:first-child,tr.cur td:first-child{box-shadow:inset 4px 0 0 var(--sub);padding-inline-start:10px}
 tr.cur td:first-child{box-shadow:inset 4px 0 0 var(--acc)}
 tr.cur{background:color-mix(in srgb,var(--acc) 9%,transparent)}
@@ -129,21 +147,48 @@ ul{margin:0;padding-left:1.2em}li{margin-bottom:6px;max-width:75ch}
 
 <section class="band soft" style="padding-block:20px">
  <div class="in">
-  <h2 style="font-size:24px;margin-bottom:8px">プリセット</h2>
-  <div class="pgrid">
-   <div class="pcard"><h3>この車の最速の組み合わせを探す</h3><p class="note" id="pFor">先に車を選ぶと使えます。使う部品のメーカーや年代をしぼって、計算で一番いい組み合わせを探します。</p>
+  <h2 style="font-size:24px;margin-bottom:8px">遊ぶ</h2>
+  <div class="ptabs" role="tablist" id="ptabs"><button type="button" role="tab" data-t="find">最速を探す</button><button type="button" role="tab" data-t="rank">ランキング</button><button type="button" role="tab" data-t="quiz">どっちが速い？</button><button type="button" role="tab" data-t="fun">面白い組み合わせ・ガチャ</button></div>
+  <div id="pp-find" class="ppanel"><div class="pgrid">
+   <div class="pcard"><h3>条件を選んで最速の組み合わせを探す</h3><p class="note" id="pFor"></p>
+    <label>車の選び方<select id="pMode"><option value="cur">今選んでいる車</option><option value="pick">車を自分で選ぶ</option><option value="all">車も含めて探す</option></select></label>
+    <label id="pcMkW">車のメーカー<select id="pcMk"></select></label>
+    <label id="pcCarW">車種・グレード<select id="pcCar"></select></label>
+    <label id="pcCatW">車の種類<select id="pcCat"></select></label>
     <label>使う部品のメーカー<select id="pMk"></select></label>
     <label>部品の年代<select id="pDec"></select></label>
-    <label>何を一番にするか<select id="pKey"><option value="t100">0-100km/h加速</option><option value="vmax">最高速</option></select></label>
+    <label>何を一番にするか<select id="pKey"></select></label>
     <button type="button" class="go" id="pRun">探して付ける</button></div>
-   <div class="pcard"><h3>部品を替えずに速い車</h3><p class="note">標準構成のまま、0-100km/hが速い車を5台出します。押すとその車に切り替わります。</p>
-    <label>車のメーカー<select id="rMk"></select></label>
-    <label>車の種類<select id="rCat"></select></label>
-    <ol id="rank"></ol></div>
    <div class="pcard"><h3>全車種で一番速い組み合わせ</h3><p class="note" id="gText"></p>
     <button type="button" class="go" id="gRun">この組み合わせにする</button></div>
-   <div class="pcard"><h3>面白い組み合わせ</h3><p class="note">押すと、その車と部品に切り替わります。</p><div class="pre fun" id="pre"></div></div>
+  </div></div>
+  <div id="pp-rank" class="ppanel" hidden>
+   <div class="rkctl">
+    <label>何を比べるか<select id="rkKind"><option value="std">標準構成の車どうし</option><option value="parts">今の部品をほかの車に付けて</option><option value="eng">今の車に載せるエンジン</option><option value="car">今のエンジンを載せる車</option></select></label>
+    <label>並べる基準<select id="rkM"></select></label>
+    <label id="rkMkW">車のメーカー<select id="rkMk"></select></label>
+    <label id="rkCatW">車の種類<select id="rkCat"></select></label>
+    <label id="rkDecW">車の年式<select id="rkDec"></select></label>
+    <label id="rkPmW">エンジンのメーカー<select id="rkPm"></select></label>
+    <label id="rkEdW">エンジンの年代<select id="rkEd"></select></label>
+    <div><button type="button" class="go" id="rkRun">ランキングを出す</button></div>
+   </div>
+   <p class="note" id="rkNote" style="margin:4px 0 8px"></p>
+   <table class="stack" id="rkTab"><thead><tr><th>順位</th><th>車</th><th>組み合わせ</th><th>結果</th><th></th></tr></thead><tbody></tbody></table>
   </div>
+  <div id="pp-quiz" class="ppanel" hidden>
+   <p class="note" style="margin:0">ランダムな2台のうち、0-100km/hが速いと思う方を押してください。答えは計算値です。</p>
+   <div class="qz" id="qz"></div>
+   <p id="qzMsg" style="margin:0 0 8px;font-weight:700" aria-live="polite"></p>
+   <button type="button" class="btn go" id="qzNext" style="max-width:260px">次の問題</button>
+  </div>
+  <div id="pp-fun" class="ppanel" hidden><div class="pgrid">
+   <div class="pcard"><h3>面白い組み合わせ</h3><p class="note">押すと、その車と部品に切り替わります。</p><div class="pre fun" id="pre"></div></div>
+   <div class="pcard gacha"><h3>部品ガチャ</h3><p class="note">車・エンジン・変速機・タイヤをランダムに組み合わせます。しぼり込むと、その中から選びます。</p>
+    <label>車の種類<select id="gaCat"></select></label>
+    <label>エンジンのメーカー<select id="gaPm"></select></label>
+    <button type="button" class="go" id="gaRun">回す</button></div>
+  </div></div>
   <p class="note" id="preMsg" style="margin:10px 0 0" aria-live="polite"></p>
  </div>
 </section>
@@ -217,6 +262,7 @@ ul{margin:0;padding-left:1.2em}li{margin-bottom:6px;max-width:75ch}
    <li>ホンダのe:HEVは主にモーターで走る仕組みなので、走行用モーターの出力とトルク、モーター駆動時の減速比（第一×第二）で計算しています。</li>
    <li>電気自動車のパワーユニットの重さは、モーターの概算に駆動用バッテリーの重さを足しています。バッテリーの重さは、諸元の総電力量を、電池パック1kgあたり約0.16kWh（今の電気自動車のおおよその平均）で割った概算です。</li>
    <li>運転者1名（75kg）を乗せた重さで計算し、最高速は速度リミッターなしの計算値です。</li>
+   <li>80→120km/hの追い越し加速は、80km/hで一番力の出るギアに入っている状態から測っています（キックダウンにかかる時間は入れていません）。発進の最大加速度は、走り出した瞬間にタイヤが受け止められる力と駆動力の小さい方から出しています。</li>
   </ul>
   <h2 style="margin-top:28px">数値の出典</h2>
   <ul class="note" id="src"></ul>
@@ -1047,8 +1093,13 @@ function sim(c,mode){
  const hk=.18,Fmax=car.lay==='4WD'?t.mu*m*9.81*car.dr:car.lay==='FF'?t.mu*m*9.81*car.dr/(1+t.mu*hk):t.mu*m*9.81*car.dr/(1-t.mu*hk);
  const vmaxF=()=>{let vm=0;for(let v2=1;v2<120;v2+=.25){let ok=0;for(const G of Gs){const f=F(v2,G,0);if(f>=res(v2)){ok=1;break}}if(ok)vm=v2}return vm*3.6};
  if(mode==='vmax')return{vmax:vmaxF()};
- let v=0,tm=0,k=0,sh=0,t100=null,t60=null,tr=[[0,0]];const dt=.01;
- for(let s=0;s<3000;s++){
+ const G0=g.cvt?Math.max(...Gs.map(G=>F(0,G,1))):F(0,Gs[0],1),g0=Math.max(0,Math.min(G0,Fmax)-res(0))/(m*1.05)/9.81;
+ if(mode==='g0')return{g0,m};
+ const goal=c.goal||{};if(mode==='to'&&goal.v&&goal.v>vmaxF()-.5)return{t:null};
+ let v=goal.v0?goal.v0/3.6:0,tm=0,k=0,sh=0,t100=null,t60=null,t200=null,t400=null,t1000=null,x=0,tr=[[0,0]];const dt=.01;
+ if(goal.v0&&!g.cvt){let bf=-1;Gs.forEach((G,i)=>{const f=F(v,G,0);if(f>bf){bf=f;k=i}})}
+ const N=mode==='to'?12000:7000;
+ for(let s=0;s<N;s++){
   let f=0;
   if(sh>0){sh-=dt}
   else if(g.cvt){for(const G of Gs)f=Math.max(f,F(v,G,1))}
@@ -1056,13 +1107,17 @@ function sim(c,mode){
    if(k<Gs.length-1){const b=F(v,Gs[k+1],1);if(a<0||b>a){k++;sh=g.sh}else f=Math.max(a,0)}else f=Math.max(a,0)}
   f=Math.min(f,Fmax);
   const acc=(f-res(v))/(m*1.05);
-  v=Math.max(0,v+acc*dt);tm+=dt;
-  if(!t60&&v>=60/3.6)t60=tm;if(!t100&&v>=100/3.6)t100=tm;
+  v=Math.max(0,v+acc*dt);tm+=dt;x+=v*dt;
+  if(mode==='to'){if(goal.v&&v>=goal.v/3.6||goal.x&&x>=goal.x)return{t:tm-0};continue}
+  if(!t60&&v>=60/3.6)t60=tm;if(!t100&&v>=100/3.6)t100=tm;if(!t200&&v>=200/3.6)t200=tm;if(!t400&&x>=400)t400=tm;if(!t1000&&x>=1000)t1000=tm;
   if(mode==='fast'&&t100)return{t100};if(mode==='fast'&&tm>40)return{t100:null};
-  if(s%10===9)tr.push([tm,v*3.6]);
+  if(s%10===9&&tm<=30)tr.push([tm,v*3.6]);
+  if(t1000&&(t200||tm>60))break;
  }
+ if(mode==='to')return{t:null};
  if(mode==='fast')return{t100};
- return{t100,t60,vmax:vmaxF(),tr,m,e,car,g,t};
+ const pass=sim(Object.assign({},c,{goal:{v0:80,v:120}}),'to').t;
+ return{t100,t60,t200,t400,t1000,pass,g0,vmax:vmaxF(),tr,m,e,car,g,t};
 }
 
 const PROF={
@@ -1173,10 +1228,13 @@ function render(){
   (t1&&t0?`${cur.e.nm}を載せた${car.nm}は、0-100km/hが${Math.abs(t0-t1).toFixed(1)}秒${t1<t0?'速く':'遅く'}なります`:`${cur.e.nm}を載せた${car.nm}の計算結果`);
  const F=[
   ['0-100km/h加速',t1?t1.toFixed(1):'—','秒',t1&&t0?fmtD(t1,t0,'秒','low',1):['',''],1],
+  ['0-400m加速',cur.t400?cur.t400.toFixed(1):'—','秒',cur.t400&&base.t400?fmtD(cur.t400,base.t400,'秒','low',1):['','']],
   ['最高速（計算値）',cur.vmax.toFixed(0),'km/h',fmtD(cur.vmax,base.vmax,'km/h','high',0)],
+  ['0-200km/h加速',cur.t200?cur.t200.toFixed(1):'—','秒',cur.t200&&base.t200?fmtD(cur.t200,base.t200,'秒','low',1):['','']],
+  ['0-1000m加速',cur.t1000?cur.t1000.toFixed(1):'—','秒',cur.t1000&&base.t1000?fmtD(cur.t1000,base.t1000,'秒','low',1):['','']],
+  ['80→120km/h追い越し加速',cur.pass?cur.pass.toFixed(1):'—','秒',cur.pass&&base.pass?fmtD(cur.pass,base.pass,'秒','low',1):['','']],
+  ['発進の最大加速度',cur.g0.toFixed(2),'G',fmtD(cur.g0,base.g0,'G','high',2)],
   ['パワーウェイトレシオ',pwr(cur).toFixed(2),'kg/PS',fmtD(pwr(cur),pwr(base),'kg/PS','low',2)],
-  ['最高出力',cur.e.ps,'PS',fmtD(cur.e.ps,base.e.ps,'PS','high',0)],
-  ['最大トルク',cur.e.tq,'N・m',fmtD(cur.e.tq,base.e.tq,'N・m','high',0)],
   ['車重（運転者込み）',Math.round(cur.m),'kg',fmtD(cur.m,base.m,'kg','low',0)]];
  $('figs').innerHTML=F.map(f=>`<div class="fig${f[4]?' main':''}"><div class="k">${esc(f[0])}</div><div class="num">${esc(f[1])}<small>${esc(f[2])}</small></div><div class="d ${f[3][1]}">${esc(f[3][0])}</div></div>`).join('');
  const ym=Math.ceil(Math.max(...cur.tr.map(p=>p[1]),...base.tr.map(p=>p[1]))/50)*50;
@@ -1195,6 +1253,7 @@ function tables(){
  $('src').innerHTML=SRC.map(s=>`<li><a href="${esc(s[1])}" target="_blank" rel="noopener">${esc(s[0])}</a></li>`).join('');
 }
 
+const MET={t100:['0-100km/h加速','秒','が一番速く'],t60:['0-60km/h加速','秒','が一番速く'],t200:['0-200km/h加速','秒','が一番速く'],t400:['0-400m加速','秒','が一番速く'],t1000:['0-1000m加速','秒','が一番速く'],pass:['80→120km/h追い越し加速','秒','が一番速く'],vmax:['最高速','km/h','が一番高く'],g0:['発進の最大加速度','G','が一番大きく'],pwr:['パワーウェイトレシオ','kg/PS','が一番小さく']},HIGH=new Set(['vmax','g0']);
 const GLOBAL_BEST={v:2.46,cfg:{car:'mazda2',eng:'l545',gb:'wrxcvt',ty:'a052',light:0}};
 const GRP={'レクサス':'トヨタ','メルセデス・ベンツ':'メルセデスAMG','アウディ':'フォルクスワーゲン','ランボルギーニ':'フォルクスワーゲン'};const grp=m=>GRP[m]||m;
 const FUN=[
@@ -1208,12 +1267,11 @@ const FUN=[
  ['コペンにS2000のエンジン',{car:'copen',eng:'f20c',gb:'s2kmt'}],
  ['R32にR34のエンジン',{car:'r32',eng:'rb26'}]];
 function apply(p,msg){const c=by(CARS,p.car);Object.assign(st,{car:p.car,eng:p.eng||c.eng,gb:p.gb||c.gb,ty:p.ty||c.ty,light:p.light||0,cmk:c.mk,cat:'すべて'});fixGb();partSel();save();render();presets();$('preMsg').textContent=msg||'切り替えました。'}
-function best(carId,flt,key){let b=null;const c=by(CARS,carId);
- const E=ENG.filter(e=>flt.e(e,c)).sort((x,y)=>y.ps-x.ps).slice(0,12),G=GB.filter(g=>flt.g(g,c));
- const TT=[...TY].sort(key==='vmax'?(x,y)=>x.crr-y.crr:(x,y)=>y.mu-x.mu).slice(0,2);
+function best(carId,flt,key,nE=12,nT=2){let b=null;const c=by(CARS,carId);
+ const E=ENG.filter(e=>flt.e(e,c)).sort((x,y)=>y.ps-x.ps).slice(0,nE),G=GB.filter(g=>flt.g(g,c));
+ const TT=[...TY].sort(key==='vmax'?(x,y)=>x.crr-y.crr:(x,y)=>y.mu-x.mu).slice(0,nT);
  for(const e of E)for(const g of G){if(!!e.el!==!!g.el)continue;for(const t of TT){const cfg={car:carId,eng:e.id,gb:g.id,ty:t.id,light:0};
-  if(key==='vmax'){const r=sim(cfg,'vmax');if(!b||r.vmax>b.v)b={v:r.vmax,cfg}}
-  else{const r=sim(cfg,'fast');if(r.t100&&(!b||r.t100<b.v))b={v:r.t100,cfg}}}}
+  const v=metric(cfg,key);if(v!=null&&better(key,v,b&&b.v))b={v,cfg}}}
  return b}
 const ALL={e:()=>1,g:()=>1},SAME={e:(e,c)=>grp(e.mk)===grp(c.mk),g:(g,c)=>grp(g.mk)===grp(c.mk)};
 const label=b=>{const e=by(ENG,b.cfg.eng),g=by(GB,b.cfg.gb),t=by(TY,b.cfg.ty);return `${e.mk} ${e.nm}＋${g.car}の${g.nm}＋${t.nm}`};
@@ -1225,41 +1283,129 @@ function markRows(car){const ee=by(ENG,st.eng);
    tr.classList.toggle('cur',c);tr.classList.toggle('stock',s&&!c);
    const nm=tr.cells[0];nm.querySelectorAll('.tag').forEach(x=>x.remove());if(c)nm.insertAdjacentHTML('beforeend','<span class="tag c">今の部品</span>');if(s)nm.insertAdjacentHTML('beforeend','<span class="tag s">純正</span>');
    const gb=k==='gb'?by(GB,id):null;b.disabled=!car||c||(gb&&!!gb.el!==!!ee.el);b.textContent=c?'付けている':'付ける'}}
-function rankCars(){const l=CARS.filter(c=>(st.rmk==='すべて'||c.mk===st.rmk)&&(st.rcat==='すべて'||c.cat===st.rcat)).map(c=>[sim({car:c.id,eng:c.eng,gb:c.gb,ty:c.ty,light:0},'fast').t100||99,c]).sort((a,b)=>a[0]-b[0]).slice(0,5);
- $('rank').innerHTML=l.length?l.map(([t,c])=>`<li><button type="button" data-c="${c.id}">${esc(c.nm)}</button>　${t<99?t.toFixed(1)+'秒':'—'}</li>`).join(''):'<li>当てはまる車がありません</li>'}
 function presets(){
  const engMks=[...new Set(ENG.map(e=>e.mk))];
- const pm=st.pmk||'すべて',car=st.car&&by(CARS,st.car);
- $('pMk').innerHTML=[['すべて','すべてのメーカー'],['同じ',car?`この車と同じメーカー（${car.mk}${GRP[car.mk]||Object.keys(GRP).some(k=>GRP[k]===car.mk)?'のグループ':''}）`:'この車と同じメーカー'],...engMks.map(m=>[m,m])].map(([v,t])=>`<option value="${esc(v)}"${v===pm?' selected':''}>${esc(t)}</option>`).join('');
+ const pm=st.pmk||'すべて',car=st.car&&by(CARS,st.car),mode=st.pmode||(car?'cur':'pick');st.pmode=mode;$('pMode').value=mode;
+ st.pcmk=st.pcmk||(car?car.mk:'トヨタ');if(mode==='pick'&&st.pcmk==='すべて')st.pcmk=car?car.mk:'トヨタ';
+ $('pcMk').innerHTML=(mode==='all'?mkOpt(CARS,st.pcmk):mks(CARS).slice(1).map(m=>`<option${m===st.pcmk?' selected':''}>${esc(m)}</option>`).join(''));
+ const inMk=CARS.filter(c=>st.pcmk==='すべて'||c.mk===st.pcmk);
+ if(!inMk.some(c=>c.id===st.pccar))st.pccar=inMk[0]&&inMk[0].id;
+ $('pcCar').innerHTML=inMk.map(c=>`<option value="${c.id}"${c.id===st.pccar?' selected':''}>${esc(c.model+' '+c.gr)}${c.gen?'（'+esc(c.gen)+'）':''}</option>`).join('');
+ st.pccat=st.pccat||'すべて';if(!['すべて',...inMk.map(c=>c.cat)].includes(st.pccat))st.pccat='すべて';
+ $('pcCat').innerHTML=['すべて',...new Set(inMk.map(c=>c.cat))].map(k=>`<option value="${esc(k)}"${k===st.pccat?' selected':''}>${k==='すべて'?'すべての種類':esc(k)}</option>`).join('');
+ $('pcMkW').hidden=mode==='cur';$('pcCarW').hidden=mode!=='pick';$('pcCatW').hidden=mode!=='all';
+ $('pMk').innerHTML=[['すべて','すべてのメーカー'],['同じ','車と同じメーカー（グループ会社を含む）'],...engMks.map(m=>[m,m])].map(([v,t])=>`<option value="${esc(v)}"${v===pm?' selected':''}>${esc(t)}</option>`).join('');
  const decs=[...new Set(ENG.map(dec))].filter(d=>d!=='年代不明').sort().reverse();
  $('pDec').innerHTML=['すべて',...decs].map(d=>`<option value="${esc(d)}"${d===(st.pdec||'すべて')?' selected':''}>${d==='すべて'?'すべての年代':esc(d)}</option>`).join('');
- $('pKey').value=st.pkey||'t100';
- $('pFor').textContent=car?`${car.nm}に付ける部品を、選んだ条件の中から探します。タイヤはグリップの高いものから選びます。`:'先に上で車のメーカーと車種を選ぶと使えます。使う部品のメーカーや年代をしぼって、計算で一番いい組み合わせを探します。';
- for(const id of ['pMk','pDec','pKey','pRun'])$(id).disabled=!car;
+ $('pKey').innerHTML=metOpt(st.pkey||'t100');
+ const n=pCars().length;
+ $('pFor').textContent=mode==='cur'?(car?`${car.nm}に付ける部品を、選んだ条件の中から探します。`:'上で車を選ぶか、「車を自分で選ぶ」に切り替えると使えます。'):mode==='pick'?'選んだ車に付ける部品を、条件の中から探します。':`条件に合う${n}台すべてで試して、一番いい車と部品の組み合わせを探します${n>40?'（台数が多いので少し時間がかかります）':''}。`;
+ $('pRun').disabled=mode==='cur'&&!car||!n;
  st.rmk=st.rmk||'すべて';st.rcat=st.rcat||'すべて';
- $('rMk').innerHTML=mkOpt(CARS,st.rmk);
- $('rCat').innerHTML=['すべて',...new Set(CARS.filter(c=>st.rmk==='すべて'||c.mk===st.rmk).map(c=>c.cat))].map(k=>`<option value="${esc(k)}"${k===st.rcat?' selected':''}>${k==='すべて'?'すべての種類':esc(k)}</option>`).join('');
- rankCars();
+ 
+
+ rankUI();gachaUI();tabsUI();
  const w=GLOBAL_BEST;$('gText').textContent=`${by(CARS,w.cfg.car).nm}に${label(w)}を付けると${w.v.toFixed(2)}秒です。軽い4WD車に強力なエンジンと一番グリップの高いタイヤを付けると、タイヤが滑らない限界で頭打ちになり、ハスラーやタント、フロンクスなども同じ秒数になります（ページを作ったときに計算した結果です）。`;
  $('pre').innerHTML=FUN.map((p,i)=>`<button type="button" data-f="${i}">${esc(p[0])}</button>`).join('');
 }
-function runFind(){const car=by(CARS,st.car),M=st.pmk||'すべて',D=st.pdec||'すべて',key=st.pkey||'t100';
+function pCars(){const m=st.pmode||'cur';if(m==='cur')return st.car?[by(CARS,st.car)]:[];if(m==='pick')return st.pccar?[by(CARS,st.pccar)]:[];
+ return CARS.filter(c=>(st.pcmk==='すべて'||c.mk===st.pcmk)&&(st.pccat==='すべて'||c.cat===st.pccat))}
+let finding=false;
+function runFind(){if(finding)return;const list=pCars();if(!list.length)return;
+ const M=st.pmk||'すべて',D=st.pdec||'すべて',key=st.pkey||'t100',multi=list.length>1;
  const mOk=(x,c)=>M==='すべて'||(M==='同じ'?grp(x.mk)===grp(c.mk):x.mk===M),dOk=x=>D==='すべて'||dec(x)===D;
- let note='';let b=best(st.car,{e:(e,c)=>mOk(e,c)&&dOk(e),g:(g,c)=>g.el||(mOk(g,c)&&dOk(g))},key);
- if(!b){b=best(st.car,{e:(e,c)=>mOk(e,c)&&dOk(e),g:()=>1},key);if(b)note='（条件に合う変速機がないので、変速機はすべての中から選びました）'}
- if(!b){$('preMsg').textContent='その条件に合うエンジンがないので、組み合わせを作れませんでした。メーカーか年代を変えてみてください。';return}
- const cond=(M==='すべて'?'':M==='同じ'?car.mk+'系の':M+'の')+(D==='すべて'?'':D+'の');
- apply(b.cfg,`${car.nm}で${cond?cond+'部品だけを使って':''}${key==='vmax'?'最高速が一番出る':'0-100km/hが一番速い'}のは、${label(b)}で${key==='vmax'?'約'+b.v.toFixed(0)+'km/h':b.v.toFixed(2)+'秒'}です${note}。`)}
+ const F1={e:(e,c)=>mOk(e,c)&&dOk(e),g:(g,c)=>g.el||(mOk(g,c)&&dOk(g))},F2={e:F1.e,g:()=>1};
+ let win=null,loose=false,i=0,phase=multi?1:2,pre=[],todo=list;finding=true;$('pRun').disabled=true;
+ if(multi&&M==='すべて'&&D==='すべて'&&key==='t100'&&st.pcmk==='すべて'&&st.pccat==='すべて'){win=GLOBAL_BEST;phase=0}
+ const Q={e:F1.e,g:(g,c)=>!g.cvt&&F1.g(g,c)},Q2={e:F1.e,g:g=>!g.cvt};
+ const quick=c=>{const b=best(c.id,Q,key,3,1)||best(c.id,Q2,key,3,1);if(b)pre.push([b.v,c])};
+ const one=c=>{let b=best(c.id,F1,key),l=false;if(!b){b=best(c.id,F2,key);l=!!b}
+  if(b&&better(key,b.v,win&&win.v)){win=b;loose=l}};
+ const done=()=>{finding=false;presets();
+  if(!win){$('preMsg').textContent='その条件に合うエンジンがないので、組み合わせを作れませんでした。部品のメーカーか年代を変えてみてください。';return}
+  const c=by(CARS,win.cfg.car),cond=(M==='すべて'?'':M==='同じ'?'車と同じメーカー系の':M+'の')+(D==='すべて'?'':D+'の');
+  const who=multi?`${st.pcmk==='すべて'?'':st.pcmk+'の'}${st.pccat==='すべて'?'車':st.pccat}${list.length}台の中では、${c.nm}`:c.nm;
+  apply(win.cfg,`${who}に${cond?cond+'部品だけを使って':''}${label(win)}を付けると${MET[key][0]}${MET[key][2]}、${fmtM(key,win.v)}です${loose?'（条件に合う変速機がないので、変速機はすべての中から選びました）':''}${phase===0?'（全車種・全部品はページを作ったときに計算した結果です。同じ秒数の組み合わせがほかにもあります）':''}。`)};
+ const step=()=>{const t=Date.now();
+  if(phase===1){while(i<list.length&&Date.now()-t<120)quick(list[i++]);
+   if(i<list.length){$('preMsg').textContent=`候補をしぼっています… ${i}／${list.length}台`;return setTimeout(step,0)}
+   pre.sort((x,y)=>HIGH.has(key)?y[0]-x[0]:x[0]-y[0]);todo=pre.slice(0,6).map(x=>x[1]);if(!todo.length)todo=list.slice(0,6);i=0;phase=2;return setTimeout(step,0)}
+  if(phase===2){while(i<todo.length&&Date.now()-t<120)one(todo[i++]);
+   if(i<todo.length){$('preMsg').textContent=multi?`上位${todo.length}台をくわしく計算しています… ${i}／${todo.length}台`:'計算しています…';return setTimeout(step,0)}}
+  done()};
+ $('preMsg').textContent='計算しています…';setTimeout(step,30)}
+$('pRun').addEventListener('click',runFind);
 $('pMk').addEventListener('change',ev=>{st.pmk=ev.target.value;save()});
 $('pDec').addEventListener('change',ev=>{st.pdec=ev.target.value;save()});
 $('pKey').addEventListener('change',ev=>{st.pkey=ev.target.value;save()});
-$('pRun').addEventListener('click',()=>{if(!st.car)return;const b=$('pRun');b.disabled=true;$('preMsg').textContent='計算しています…';setTimeout(()=>{try{runFind()}finally{b.disabled=false}},30)});
-$('rMk').addEventListener('change',ev=>{st.rmk=ev.target.value;st.rcat='すべて';presets();save()});
-$('rCat').addEventListener('change',ev=>{st.rcat=ev.target.value;rankCars();save()});
-$('rank').addEventListener('click',ev=>{const b=ev.target.closest('button[data-c]');if(!b)return;setCar(b.dataset.c);$('preMsg').textContent=`${by(CARS,b.dataset.c).nm}に切り替えました。`});
+$('pMode').addEventListener('change',ev=>{st.pmode=ev.target.value;if(st.pmode==='all')st.pccat='すべて';presets();save()});
+$('pcMk').addEventListener('change',ev=>{st.pcmk=ev.target.value;st.pccar='';st.pccat='すべて';presets();save()});
+$('pcCar').addEventListener('change',ev=>{st.pccar=ev.target.value;save()});
+$('pcCat').addEventListener('change',ev=>{st.pccat=ev.target.value;presets();save()});
 $('gRun').addEventListener('click',()=>{const w=GLOBAL_BEST;apply(w.cfg,'全車種で一番速い組み合わせに切り替えました。')});
 $('pre').addEventListener('click',ev=>{const b=ev.target.closest('button[data-f]');if(!b)return;const f=FUN[+b.dataset.f];apply(f[1],`「${f[0]}」に切り替えました。`)});
 for(const tb of ['etab','gtab','ttab'])$(tb).addEventListener('click',ev=>{const b=ev.target.closest('button.use');if(!b||b.disabled)return;const k=b.dataset.k,id=b.dataset.id;st[k]=id;if(k==='eng')fixGb();partSel();save();render()});
+const GOAL={t60:{v:60},t200:{v:200},t400:{x:400},t1000:{x:1000},pass:{v0:80,v:120}};
+function metric(cfg,m){if(m==='vmax')return sim(cfg,'vmax').vmax;if(m==='t100')return sim(cfg,'fast').t100;
+ if(m==='g0')return sim(cfg,'g0').g0;if(m==='pwr'){const r=sim(cfg,'g0');return r.m/by(ENG,cfg.eng).ps}
+ return sim(Object.assign({},cfg,{goal:GOAL[m]}),'to').t}
+const better=(m,a,b)=>b==null||(a!=null&&(HIGH.has(m)?a>b:a<b));
+const fmtM=(m,v)=>v==null?'届かず':m==='vmax'?Math.round(v)+'km/h':v.toFixed(2)+MET[m][1];
+const metOpt=v=>Object.entries(MET).map(([k,x])=>`<option value="${k}"${k===v?' selected':''}>${esc(x[0])}</option>`).join('');
+const decOpts=(arr,v)=>['すべて',...[...new Set(arr.map(dec))].filter(d=>d!=='年代不明').sort().reverse()].map(d=>`<option value="${esc(d)}"${d===v?' selected':''}>${d==='すべて'?'すべて':esc(d)}</option>`).join('');
+function tabsUI(){const t=st.ptab||'find';for(const b of $('ptabs').querySelectorAll('button'))b.setAttribute('aria-selected',String(b.dataset.t===t));for(const k of ['find','rank','quiz','fun'])$('pp-'+k).hidden=k!==t;if(t==='quiz'&&!quiz)newQuiz()}
+$('ptabs').addEventListener('click',ev=>{const b=ev.target.closest('button[data-t]');if(!b)return;st.ptab=b.dataset.t;tabsUI();save()});
+function rankUI(){const k=st.rkk||'std';st.rkk=k;$('rkKind').value=k;$('rkM').innerHTML=metOpt(st.rkm||'t100');
+ st.rkmk=st.rkmk||'すべて';st.rkcat=st.rkcat||'すべて';st.rkdec=st.rkdec||'すべて';st.rkpm=st.rkpm||'すべて';st.rked=st.rked||'すべて';
+ $('rkMk').innerHTML=mkOpt(CARS,st.rkmk);
+ const inMk=CARS.filter(c=>st.rkmk==='すべて'||c.mk===st.rkmk);if(!['すべて',...inMk.map(c=>c.cat)].includes(st.rkcat))st.rkcat='すべて';
+ $('rkCat').innerHTML=['すべて',...new Set(inMk.map(c=>c.cat))].map(x=>`<option value="${esc(x)}"${x===st.rkcat?' selected':''}>${x==='すべて'?'すべての種類':esc(x)}</option>`).join('');
+ $('rkDec').innerHTML=decOpts(CARS,st.rkdec);$('rkPm').innerHTML=mkOpt(ENG,st.rkpm);$('rkEd').innerHTML=decOpts(ENG,st.rked);
+ const carSide=k!=='eng';$('rkMkW').hidden=$('rkCatW').hidden=$('rkDecW').hidden=!carSide;$('rkPmW').hidden=$('rkEdW').hidden=k!=='eng';
+ const car=st.car&&by(CARS,st.car),need=(k==='parts'||k==='eng'||k==='car')&&!car;$('rkRun').disabled=need||ranking;
+ const e=st.eng&&by(ENG,st.eng),g=st.gb&&by(GB,st.gb),t=st.ty&&by(TY,st.ty);
+ $('rkNote').textContent=need?'この比べ方は、上で車を選ぶと使えます。':k==='std'?'部品を替えない標準構成のまま、車どうしを比べます。':k==='parts'?`今の部品（${e.mk} ${e.nm}・${g.nm}・${t.nm}）を、ほかの車にそのまま付けて比べます。`:k==='eng'?`${car.nm}に載せるエンジンを比べます。変速機はエンジンごとに一番合うものを選び、タイヤは今の${t.nm}のままです。`:`今のエンジン（${e.mk} ${e.nm}）をほかの車に載せて比べます。変速機は車ごとに一番合うものを選び、タイヤは今の${t.nm}のままです。`}
+let ranking=false;
+function runRank(){if(ranking)return;const k=st.rkk,m=st.rkm||'t100',car=st.car&&by(CARS,st.car),rows=[];
+ const cars=CARS.filter(c=>(st.rkmk==='すべて'||c.mk===st.rkmk)&&(st.rkcat==='すべて'||c.cat===st.rkcat)&&(st.rkdec==='すべて'||dec(c)===st.rkdec));
+ const GBn=GB.filter(g=>!g.cvt&&!g.el);
+ const bestGb=(cid,eid,tid)=>{const e=by(ENG,eid);let b=null;const list=e.el?[by(GB,'eunit')]:GBn.concat(GB.filter(g=>g.id===by(CARS,cid).gb&&!g.el));for(const g of list){const cfg={car:cid,eng:eid,gb:g.id,ty:tid,light:0},v=metric(cfg,m);if(v!=null&&better(m,v,b&&b.v))b={v,cfg}}return b};
+ let jobs=[];
+ if(k==='std')jobs=cars.map(c=>()=>{const cfg={car:c.id,eng:c.eng,gb:c.gb,ty:c.ty,light:0};rows.push({v:metric(cfg,m),cfg})});
+ else if(k==='parts'){const e=by(ENG,st.eng);jobs=cars.map(c=>()=>{const cfg={car:c.id,eng:st.eng,gb:e.el?'eunit':(by(GB,st.gb).el?(c.gbAlt||'gr86at'):st.gb),ty:st.ty,light:0};rows.push({v:metric(cfg,m),cfg})})}
+ else if(k==='eng')jobs=ENG.filter(e=>(st.rkpm==='すべて'||e.mk===st.rkpm)&&(st.rked==='すべて'||dec(e)===st.rked)).map(e=>()=>{const b=bestGb(car.id,e.id,st.ty);if(b)rows.push(b)});
+ else jobs=cars.map(c=>()=>{const b=bestGb(c.id,st.eng,st.ty);if(b)rows.push(b)});
+ if(!jobs.length){$('rkNote').textContent='条件に合うものがありません。しぼり込みをゆるめてください。';$('rkTab').tBodies[0].innerHTML='';return}
+ ranking=true;$('rkRun').disabled=true;let i=0;
+ const step=()=>{const t=Date.now();while(i<jobs.length&&Date.now()-t<100)jobs[i++]();
+  if(i<jobs.length){$('rkNote').textContent=`計算しています… ${i}／${jobs.length}`;return setTimeout(step,0)}
+  ranking=false;rows.sort((a,b)=>a.v==null?1:b.v==null?-1:HIGH.has(m)?b.v-a.v:a.v-b.v);
+  const top=rows.slice(0,20);RK=top;
+  $('rkTab').tBodies[0].innerHTML=top.map((r,n)=>{const c=by(CARS,r.cfg.car),e=by(ENG,r.cfg.eng),g=by(GB,r.cfg.gb);
+   return `<tr><td class="rk">${n+1}</td><td><b>${esc(c.nm)}</b></td><td>${esc(e.mk+' '+e.nm)}${r.cfg.eng===c.eng?'（純正）':''}<br><span class="note">${esc(g.nm)}・${esc(by(TY,r.cfg.ty).nm)}</span></td><td class="n"><b>${fmtM(m,r.v)}</b></td><td><button type="button" class="use" data-r="${n}">試す</button></td></tr>`}).join('');
+  rankUI();$('rkNote').textContent=`${MET[m][0]}の${k==='eng'?'エンジン':'車'}${rows.length}件のうち、上位${top.length}件です。「試す」で上の画面がその組み合わせになります。`};
+ $('rkNote').textContent='計算しています…';setTimeout(step,30)}
+let RK=[];
+$('rkRun').addEventListener('click',runRank);
+for(const [id,key] of [['rkKind','rkk'],['rkM','rkm'],['rkMk','rkmk'],['rkCat','rkcat'],['rkDec','rkdec'],['rkPm','rkpm'],['rkEd','rked']])$(id).addEventListener('change',ev=>{st[key]=ev.target.value;if(key==='rkmk')st.rkcat='すべて';rankUI();save()});
+$('rkTab').addEventListener('click',ev=>{const b=ev.target.closest('button[data-r]');if(!b)return;const r=RK[+b.dataset.r];if(r){apply(r.cfg,`ランキング${+b.dataset.r+1}位の組み合わせに切り替えました。`);window.scrollTo({top:0,behavior:'smooth'})}});
+// quiz
+let quiz=null,qScore=[0,0];
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function randCfg(cats){const c=pick(CARS.filter(x=>!cats||cats==='すべて'||x.cat===cats));const e=Math.random()<.5?by(ENG,c.eng):pick(ENG);const g=e.el?'eunit':(e.id===c.eng&&!by(GB,c.gb).el?c.gb:pick(GB.filter(x=>!x.el)).id);return{car:c.id,eng:e.id,gb:g,ty:pick(TY).id,light:0}}
+const desc=cfg=>{const c=by(CARS,cfg.car),e=by(ENG,cfg.eng),g=by(GB,cfg.gb),t=by(TY,cfg.ty);return `<b>${esc(c.nm)}</b>${cfg.eng===c.eng?'エンジンは純正':'エンジン：'+esc(e.mk+' '+e.nm)}（${e.ps}PS）<br>${esc(g.nm)}・${esc(t.nm)}`};
+function newQuiz(){let a,b,va,vb,n=0;do{a=randCfg();b=randCfg();va=metric(a,'t100');vb=metric(b,'t100');n++}while((va==null||vb==null||Math.abs(va-vb)<.3)&&n<20);
+ quiz={a,b,va,vb,done:false};$('qz').innerHTML=[a,b].map((x,i)=>`<button type="button" data-q="${i}">${desc(x)}</button>`).join('');$('qzMsg').textContent=`これまで ${qScore[0]}／${qScore[1]}問正解`}
+$('qz').addEventListener('click',ev=>{const b=ev.target.closest('button[data-q]');if(!b||!quiz||quiz.done)return;quiz.done=true;const win=quiz.va<quiz.vb?0:1,ok=+b.dataset.q===win;qScore[1]++;if(ok)qScore[0]++;
+ $('qz').querySelectorAll('button').forEach((x,i)=>{x.classList.add(i===win?'win':'lose');x.disabled=true;x.insertAdjacentHTML('beforeend',`<br><b>${(i?quiz.vb:quiz.va).toFixed(2)}秒</b>`)});
+ $('qzMsg').textContent=`${ok?'正解':'はずれ'}です。これまで ${qScore[0]}／${qScore[1]}問正解`});
+$('qzNext').addEventListener('click',newQuiz);
+// gacha
+function gachaUI(){st.gacat=st.gacat||'すべて';st.gapm=st.gapm||'すべて';
+ $('gaCat').innerHTML=['すべて',...new Set(CARS.map(c=>c.cat))].map(x=>`<option value="${esc(x)}"${x===st.gacat?' selected':''}>${x==='すべて'?'すべての種類':esc(x)}</option>`).join('');$('gaPm').innerHTML=mkOpt(ENG,st.gapm)}
+$('gaCat').addEventListener('change',ev=>{st.gacat=ev.target.value;save()});$('gaPm').addEventListener('change',ev=>{st.gapm=ev.target.value;save()});
+$('gaRun').addEventListener('click',()=>{const c=pick(CARS.filter(x=>st.gacat==='すべて'||x.cat===st.gacat)),e=pick(ENG.filter(x=>st.gapm==='すべて'||x.mk===st.gapm)),g=e.el?'eunit':pick(GB.filter(x=>!x.el)).id,t=pick(TY).id;
+ const cfg={car:c.id,eng:e.id,gb:g,ty:t,light:0},v=metric(cfg,'t100');apply(cfg,`ガチャの結果：${c.nm}に${e.mk} ${e.nm}を載せて、0-100km/hは${fmtM('t100',v)}です。`)});
 function fixGb(){const e=by(ENG,st.eng),g=by(GB,st.gb);if(e.el&&!g.el)st.gb='eunit';else if(!e.el&&g.el){const c=by(CARS,st.car);st.gb=c.gbAlt||'gr86at'}}
 function setCar(id){const c=by(CARS,id);Object.assign(st,{car:id,cmk:c.mk,eng:c.eng,gb:c.gb,ty:c.ty,light:0});partSel();save();render();presets()}
 function save(){window.claude?.hot?.snapshot?.(()=>st)}
