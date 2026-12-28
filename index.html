@@ -1,0 +1,1227 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>部品載せ替えシミュレーター</title>
+<meta name="claude:search" content="市販車のエンジン、変速機、タイヤを実在の製品に付け替えて、0-100km/h加速や最高速、パワーウェイトレシオの変化を計算するシミュレーターです。軽・スポーツ・セダン・オフロード・ミニバン・ハッチバックの国産車と海外車をメーカー・車種・グレードから選び、各社の現行・往年のエンジン30基以上を型式名で選び、もとの車種や気筒数、シリンダーの並び方の図も確かめながら載せ替えられます。車の横から見た図と、加速曲線やエンジン性能曲線のグラフで比べます。チューニングゲームやスペック比較ツールに近いものです。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#121416);--ink:light-dark(#16181b,#eceef0);--sub:light-dark(#5b6168,#a3a9b0);
+--rule:light-dark(#dde0e4,#2c3036);--panel:light-dark(#f3f4f6,#1b1e22);
+--hero:#23272c;--heroInk:#f4f5f6;--heroSub:#b9bec5;
+--acc:light-dark(#d72a1f,#ff5b4b);--good:light-dark(#0f7a43,#4fd18b);--bad:light-dark(#b3261e,#ff7a6e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.in{max-width:1240px;margin:0 auto}
+h1,h2,.num{font-family:"Barlow Condensed","Noto Sans JP",sans-serif}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 0 8px;font-weight:700}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 0 12px;font-weight:700}
+p{margin:0 0 12px;max-width:70ch}
+a{color:var(--acc)}
+.hero{background:var(--hero);color:var(--heroInk)}
+.hero p{color:var(--heroSub)}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 8px}
+.tabs button{font:500 15px/1.2 "Noto Sans JP",sans-serif;min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid #4a5058;background:transparent;color:var(--heroInk);cursor:pointer}
+.tabs button[aria-pressed=true]{background:#d72a1f;border-color:#d72a1f;color:#fff}
+.tabs button:focus-visible,select:focus-visible,input:focus-visible,.btn:focus-visible{outline:3px solid #ffb4ab;outline-offset:2px}
+.stage{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(16px,3vw,40px);align-items:center}
+@media(max-width:820px){.stage{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.pick{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#car{width:100%;height:auto;display:block}
+.parts{display:grid;gap:12px}
+.parts label{display:block;font-size:14px;color:var(--heroSub);margin-bottom:4px}
+select{width:100%;font:16px "Noto Sans JP",sans-serif;min-height:44px;padding:8px 10px;border-radius:8px;border:1px solid #4a5058;background:#2d3238;color:var(--heroInk)}
+.row{display:flex;gap:10px;align-items:center}
+.pair{display:grid;grid-template-columns:minmax(6.5em,.3fr) minmax(6em,.25fr) minmax(0,1fr);gap:8px}
+[hidden]{display:none!important}
+.grade{margin-top:0}.grade button{min-height:38px;font-size:14px}
+.grade button[aria-pressed=true]{background:#f4f5f6;color:#23272c;border-color:#f4f5f6}
+.pick{display:grid;grid-template-columns:repeat(3,minmax(0,220px));gap:12px;margin-top:16px}
+.pick label{display:block;font-size:14px;color:var(--heroSub);margin-bottom:4px}
+input[type=range]{flex:1;accent-color:#d72a1f;min-height:44px}
+.lv{font-family:"Barlow Condensed",sans-serif;font-size:22px;width:4.5em;text-align:end}
+.btn{font:500 15px "Noto Sans JP",sans-serif;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid #4a5058;background:transparent;color:var(--heroInk);cursor:pointer}
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-top:2px solid var(--ink)}
+@media(max-width:700px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.fig{padding:14px 12px 16px 0;border-bottom:1px solid var(--rule)}
+.fig .k{font-size:14px;color:var(--sub)}
+.fig .num{font-size:clamp(34px,5vw,52px);line-height:1;font-weight:700}
+.fig .num small{font-size:.45em;font-weight:600;margin-left:4px}
+.fig .d{font-size:14px;margin-top:4px;color:var(--sub)}
+.fig .d.up{color:var(--good);font-weight:700}.fig .d.dn{color:var(--bad);font-weight:700}
+.fig.main .num{color:var(--acc)}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,3vw,40px)}
+@media(max-width:820px){.charts{grid-template-columns:minmax(0,1fr)}}
+svg.ch{width:100%;height:260px;display:block}
+.ch text,#eshape .t{font:13px "Noto Sans JP",sans-serif;fill:var(--sub)}
+.ch .lab{font-weight:700}
+.key{display:flex;flex-wrap:wrap;gap:16px;font-size:14px;color:var(--sub);margin-top:6px}
+.key i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px}
+.note{font-size:14px;color:var(--sub)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:start;padding:8px 10px 8px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-size:13px;color:var(--sub);font-weight:500}
+td.n{font-variant-numeric:tabular-nums}
+.soft{background:var(--panel)}
+.pre{display:flex;flex-wrap:wrap;gap:8px}
+.pre button{font:500 15px/1.3 "Noto Sans JP",sans-serif;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer;text-align:start}
+.pre button.calc{border-color:var(--acc);color:var(--acc);font-weight:700}
+.pre button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.pre button:disabled{opacity:.5;cursor:wait}
+.cards{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:clamp(16px,3vw,32px)}
+@media(max-width:820px){.cards{grid-template-columns:minmax(0,1fr)}}
+.card h3{font:700 22px/1.1 "Barlow Condensed","Noto Sans JP",sans-serif;margin:0 0 8px;padding-bottom:6px;border-bottom:2px solid var(--ink)}
+#eshape{width:100%;max-width:360px;height:auto;display:block;margin:6px 0 4px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:0;font-size:15px}
+dt{color:var(--sub)}dd{margin:0;font-weight:500}
+ul{margin:0;padding-left:1.2em}li{margin-bottom:6px;max-width:75ch}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--sub)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band hero">
+ <div class="in">
+  <h1>部品載せ替えシミュレーター</h1>
+  <p>ベース車を選んで、エンジン・変速機・タイヤを実在の製品に付け替えると、加速と最高速の計算値が変わります。</p>
+  <div class="pick"><div><label for="carMk">車のメーカー</label><select id="carMk"></select></div><div id="catW"><label for="carCat">車の種類</label><select id="carCat"></select></div><div id="genW"><label for="carGen">年式（型）</label><select id="carGen"></select></div></div>
+  <div class="tabs" id="tabs" role="group" aria-label="車種"></div>
+  <div class="tabs grade" id="grades" data-need role="group" aria-label="グレード"></div>
+  <div class="stage" data-need>
+   <svg id="car" viewBox="0 0 640 300" role="img" aria-label="車の横から見た図"></svg>
+   <div class="parts">
+    <div><label for="eng">エンジン（メーカー → 年代 → 出力の高い順）</label><div class="pair"><select id="engMk" aria-label="エンジンのメーカー"></select><select id="engDec" aria-label="エンジンの年代"></select><select id="eng"></select></div></div>
+    <div><label for="gb">変速機（メーカー → 年代 → 発進が力強い順）</label><div class="pair"><select id="gbMk" aria-label="変速機のメーカー"></select><select id="gbDec" aria-label="変速機の年代"></select><select id="gb"></select></div></div>
+    <div><label for="tire">タイヤ（メーカー → 年代 → グリップの高い順）</label><div class="pair"><select id="tireMk" aria-label="タイヤのメーカー"></select><select id="tireDec" aria-label="タイヤの年代"></select><select id="tire"></select></div></div>
+    <div><label for="light">軽量化</label><div class="row"><input type="range" id="light" min="0" max="150" step="5" value="0"><span class="lv" id="lv">0 kg</span></div></div>
+    <div><button class="btn" id="reset" type="button">この車の標準構成に戻す</button></div>
+   </div>
+  </div>
+ </div>
+</header>
+
+<section class="band soft" style="padding-block:20px">
+ <div class="in">
+  <h2 style="font-size:24px;margin-bottom:8px">プリセット</h2>
+  <div class="pre" id="pre"></div>
+  <p class="note" id="preMsg" style="margin:8px 0 0" aria-live="polite">ボタンを押すと、その組み合わせに切り替わります。</p>
+ </div>
+</section>
+
+<section class="band" data-need>
+ <div class="in">
+  <h2 id="verdict">計算中</h2>
+  <div class="figs" id="figs"></div>
+  <p class="note" style="margin-top:10px">差は、この車の標準構成（エンジン・変速機は純正、タイヤは初期選択）との比較です。加速と最高速は計算による目安です。</p>
+ </div>
+</section>
+
+<section class="band" style="padding-top:0" data-need>
+ <div class="in cards">
+  <div class="card"><h3>エンジン</h3><svg id="eshape" viewBox="0 0 320 150" role="img" aria-label="エンジンの形"></svg><dl id="einfo"></dl></div>
+  <div class="card"><h3>変速機</h3><dl id="ginfo"></dl></div>
+  <div class="card"><h3>タイヤ</h3><dl id="tinfo"></dl></div>
+ </div>
+</section>
+
+<section class="band soft" data-need>
+ <div class="in charts">
+  <div>
+   <h2>速度の伸び</h2>
+   <svg class="ch" id="acc"></svg>
+   <div class="key"><span><i style="background:var(--sub)"></i>標準構成</span><span><i style="background:var(--acc)"></i>今の組み合わせ</span></div>
+  </div>
+  <div>
+   <h2>エンジン性能曲線</h2>
+   <svg class="ch" id="crv"></svg>
+   <div class="key"><span><i style="background:var(--acc)"></i>出力（PS）</span><span><i style="background:var(--ink)"></i>トルク（N・m）</span><span>点線は純正エンジン</span></div>
+  </div>
+ </div>
+</section>
+
+<section class="band" data-need>
+ <div class="in">
+  <h2>収録している部品（性能の高い順）</h2>
+  <p class="note">年式は、数値を確かめた諸元資料の年です。</p>
+  <table class="stack" id="etab"><thead><tr><th>エンジン</th><th>もとの車種・年式</th><th>形式</th><th>排気量</th><th>最高出力</th><th>最大トルク</th><th>重さ（概算）</th></tr></thead><tbody></tbody></table>
+  <p class="note" style="margin-top:8px">出力とトルクは各メーカーの諸元表などの値です。エンジン単体の重さは公表値ではなく、載せ替え時の車重の変化に使う概算です。</p>
+  <div style="margin-top:24px"></div>
+  <table class="stack" id="gtab"><thead><tr><th>変速機</th><th>もとの車種・年式</th><th>段数</th><th>1速の総減速比</th><th>最終減速比</th></tr></thead><tbody></tbody></table>
+  <p class="note" style="margin-top:8px">1速の総減速比（1速の変速比×最終減速比）が大きいほど、発進で強く押し出します。最終減速比も変速機と一緒に替わります。</p>
+  <div style="margin-top:24px"></div>
+  <table class="stack" id="ttab"><thead><tr><th>タイヤ</th><th>発売</th><th>種類</th><th>グリップ係数（概算）</th><th>転がり抵抗係数（概算）</th></tr></thead><tbody></tbody></table>
+  <p class="note" style="margin-top:8px">タイヤの係数はメーカー公表値ではなく、種類ごとの一般的な目安です。</p>
+ </div>
+</section>
+
+<section class="band soft">
+ <div class="in">
+  <h2>計算で単純化したこと</h2>
+  <ul>
+   <li>トルク曲線は、最大トルクと最高出力の値と回転数から直線でつないだ形です。レッドゾーンは最高出力回転数＋500rpmとしました（概算）。</li>
+   <li>空気抵抗（Cd値×前面投影面積）は車ごとの概算、駆動効率は変速機ごとに85〜90％としました。</li>
+   <li>発進は、駆動輪にかかる重さ×タイヤのグリップ係数を超える力は出ないとして計算しています。加速すると重さが後ろへ移るので、後輪駆動は少し有利に、前輪駆動は少し不利にしています（重心の高さ÷ホイールベースを一律0.18とした概算）。ローンチコントロールや路面の違いは考えていません。</li>
+   <li>プリセットの「一番速い」は、出力の大きい上位12基のエンジンと、グリップ（最高速では転がり抵抗）の上位2銘柄のタイヤに絞って探しています。</li>
+   <li>変速機が受け止められるトルクは、その変速機が付いていた車のエンジンの最大トルク×1.3としました（概算）。これを超える分は、計算では路面に伝わりません。</li>
+   <li>変速比が見つからなかった変速機（名前に「概算」とあるもの）は、同じ種類の変速機によくある値で置いています。</li>
+   <li>4A-GEU（AE86）の出力とトルクは、当時のグロス値です。今のネット値より大きめに出ます。</li>
+   <li>実車に物理的に載るか（寸法、横置き・縦置き、駆動方式、制御用コンピューター）は考えていません。変速機を替えると最終減速比も一緒に替わります。</li>
+   <li>ハイブリッド・e-POWER・電気自動車は、エンジンとモーターと変速の仕組みを1つのパワーユニットとして扱います。発進の力はモーターの最大トルク（エンジンとモーターが一緒に駆動するハイブリッドは、両方の最大トルクの合計）、速度が上がってからはシステム最高出力で計算し、減速比は概算です。トヨタの諸元表にはシステム最高出力が載っていないため、エンジンとモーターの出力から推定した値（エンジン＋前モーター）×0.7＋後モーター×0.1を使っています。これを選ぶと変速機は選べません。</li>
+   <li>四輪駆動の車は、車重のほぼすべてを発進の力に使えるとして計算しています。</li>
+   <li>車体の絵は、ミニバンを軽ハイトワゴンと同じ形で、全長・全高の比率だけ変えて描いています。</li>
+   <li>レクサスの諸元表にはタイヤサイズが載っていないため、「推定」と書いたサイズはタイヤの直径を出すためだけの仮の値です。</li>
+   <li>ターボハイブリッド（デュアルブースト）のシステム出力は、エンジン出力＋前後モーター出力×0.5で推定しています。</li>
+   <li>輸入車のハイブリッド（フェラーリ 296、ランボルギーニ レヴエルト・ウルス SE）はエンジンとモーターを合わせたシステム出力でエンジン扱いにしているので、変速機も載せ替えられます。乾燥重量しか見つからなかった車は、その重量で計算しています（タイヤの欄に書いてあります）。</li>
+   <li>三菱のPHEVも前後モーターの合計出力が公表されていないので、前モーター＋後モーターの半分で見積もっています。マツダの6速ATなど、各段の変速比が資料で見つからなかった変速機は概算で、名前に（概算）と書いています。</li>
+   <li>日産のe-POWERはエンジンが発電だけを受け持ち、モーターで走ります。走行用モーターの出力とトルクで計算しています。エクストレイルのe-4ORCEはシステム出力が公表されていないので、前モーター＋後モーターの半分で見積もっています。</li>
+   <li>ホンダのe:HEVは主にモーターで走る仕組みなので、走行用モーターの出力とトルク、モーター駆動時の減速比（第一×第二）で計算しています。</li>
+   <li>電気自動車のパワーユニットの重さは、モーターの概算に駆動用バッテリーの重さを足しています。バッテリーの重さは、諸元の総電力量を、電池パック1kgあたり約0.16kWh（今の電気自動車のおおよその平均）で割った概算です。</li>
+   <li>運転者1名（75kg）を乗せた重さで計算し、最高速は速度リミッターなしの計算値です。</li>
+  </ul>
+  <h2 style="margin-top:28px">数値の出典</h2>
+  <ul class="note" id="src"></ul>
+ </div>
+</section>
+
+<script>
+{
+const TOYOTA_CARS=[
+ {id:'aqua',gen:'2代目（2021年〜）',mk:'トヨタ',model:'アクア',gr:'Z',cat:'コンパクト',sub:'FF・ハイブリッド',yr:'2026年',kg:1150,lay:'FF',dr:.57,tire:'185/65R15（選べるサイズの1つ）',cda:.62,eng:'m15hv',gb:'eunit',gbAlt:'yariscvt',ty:'nh200c',body:'shatch',Lm:4080,Hm:1485,wb:2600,c1:'#6fb8c9',c2:'#2c6f80'},
+ {id:'yarishv',gen:'現行（2020年〜）',mk:'トヨタ',model:'ヤリス',gr:'HYBRID Z',cat:'コンパクト',sub:'FF・ハイブリッド',yr:'2026年',kg:1090,lay:'FF',dr:.57,tire:'185/55R16',cda:.62,eng:'m15hv',gb:'eunit',gbAlt:'yariscvt',ty:'nh200c',body:'shatch',Lm:3950,Hm:1495,wb:2550,c1:'#e2e4e6',c2:'#9a9fa4'},
+ {id:'yarisg',gen:'現行（2020年〜）',mk:'トヨタ',model:'ヤリス',gr:'Z（ガソリン1.5L）',cat:'コンパクト',sub:'FF・CVT',yr:'2026年',kg:1030,lay:'FF',dr:.57,tire:'185/55R16（推定）',cda:.62,eng:'m15fks',gb:'yariscvt',ty:'nh200c',body:'shatch',Lm:3950,Hm:1495,wb:2550,c1:'#c8352d',c2:'#7a1a15'},
+ {id:'ychv',gen:'現行（2020年〜）',mk:'トヨタ',model:'ヤリスクロス',gr:'HYBRID GR SPORT',cat:'SUV',sub:'FF・ハイブリッド',yr:'2026年',kg:1180,lay:'FF',dr:.57,tire:'215/50R18',cda:.75,eng:'m15hv',gb:'eunit',gbAlt:'yxcvt',ty:'ps5',body:'suv',Lm:4185,Hm:1580,wb:2560,c1:'#3d4650',c2:'#1c2127'},
+ {id:'ycg',gen:'現行（2020年〜）',mk:'トヨタ',model:'ヤリスクロス',gr:'GR SPORT（ガソリン）',cat:'SUV',sub:'FF・CVT',yr:'2026年',kg:1130,lay:'FF',dr:.57,tire:'215/50R18',cda:.75,eng:'m15fks',gb:'yxcvt',ty:'ps5',body:'suv',Lm:4185,Hm:1580,wb:2560,c1:'#e6e7e8',c2:'#9b9fa3'},
+ {id:'prius',gen:'5代目（2023年〜）',mk:'トヨタ',model:'プリウス',gr:'Z（2.0Lハイブリッド）',cat:'ハッチバック',sub:'FF・ハイブリッド',yr:'2026年',kg:1420,lay:'FF',dr:.57,tire:'195/50R19',cda:.58,eng:'m20hv',gb:'eunit',gbAlt:'yariscvt',ty:'nh200c',body:'fast',Lm:4600,Hm:1420,wb:2750,c1:'#e8eaec',c2:'#9ca1a6'},
+ {id:'priusp',gen:'5代目（2023年〜）',mk:'トヨタ',model:'プリウス',gr:'Z（プラグインハイブリッド）',cat:'ハッチバック',sub:'FF・PHEV',yr:'2026年',kg:1570,lay:'FF',dr:.57,tire:'195/50R19',cda:.58,eng:'m20phev',gb:'eunit',gbAlt:'yariscvt',ty:'nh200c',body:'fast',Lm:4600,Hm:1430,wb:2750,c1:'#d24a3a',c2:'#7d2219'},
+ {id:'noah',gen:'4代目（2022年〜）',mk:'トヨタ',model:'ノア',gr:'HYBRID S-Z',cat:'ミニバン',sub:'FF・ハイブリッド',yr:'2026年',kg:1680,lay:'FF',dr:.57,tire:'205/55R17',cda:.95,eng:'2zrhv',gb:'eunit',gbAlt:'siecvt',ty:'ec204',body:'kei',Lm:4695,Hm:1895,wb:2850,c1:'#f1f0ec',c2:'#a8a6a0'},
+ {id:'voxy',gen:'4代目（2022年〜）',mk:'トヨタ',model:'ヴォクシー',gr:'HYBRID S-Z',cat:'ミニバン',sub:'FF・ハイブリッド',yr:'2026年',kg:1680,lay:'FF',dr:.57,tire:'205/55R17',cda:.95,eng:'2zrhv',gb:'eunit',gbAlt:'siecvt',ty:'ec204',body:'kei',Lm:4695,Hm:1895,wb:2850,c1:'#5f646b',c2:'#2a2d31'},
+ {id:'sientahv',gen:'3代目（2022年〜）',mk:'トヨタ',model:'シエンタ',gr:'HYBRID Z（7人乗り）',cat:'ミニバン',sub:'FF・ハイブリッド',yr:'2026年',kg:1370,lay:'FF',dr:.57,tire:'185/65R15',cda:.85,eng:'m15hv',gb:'eunit',gbAlt:'siecvt',ty:'nh200c',body:'kei',Lm:4260,Hm:1695,wb:2750,c1:'#d7c9a5',c2:'#8d7f5c'},
+ {id:'sientag',gen:'3代目（2022年〜）',mk:'トヨタ',model:'シエンタ',gr:'Z（ガソリン・7人乗り）',cat:'ミニバン',sub:'FF・CVT',yr:'2026年',kg:1310,lay:'FF',dr:.57,tire:'185/65R15',cda:.85,eng:'m15fks',gb:'siecvt',ty:'nh200c',body:'kei',Lm:4260,Hm:1695,wb:2750,c1:'#e9e9e6',c2:'#a2a29d'},
+ {id:'roomyt',gen:'現行（2016年〜）',mk:'トヨタ',model:'ルーミー',gr:'カスタム G-T（ターボ）',cat:'コンパクト',sub:'FF・CVT',yr:'2026年',kg:1110,lay:'FF',dr:.57,tire:'175/55R15',cda:.88,eng:'1krvet',gb:'roomyt',ty:'ec204',body:'kei',Lm:3705,Hm:1735,wb:2490,c1:'#565a60',c2:'#24272b'},
+ {id:'roomyn',gen:'現行（2016年〜）',mk:'トヨタ',model:'ルーミー',gr:'G（自然吸気）',cat:'コンパクト',sub:'FF・CVT',yr:'2026年',kg:1110,lay:'FF',dr:.57,tire:'165/65R14',cda:.88,eng:'1krfe',gb:'roomyna',ty:'ec204',body:'kei',Lm:3700,Hm:1735,wb:2490,c1:'#eae6dc',c2:'#a49f93'},
+ {id:'raizehv',gen:'現行（2019年〜）',mk:'トヨタ',model:'ライズ',gr:'HYBRID Z',cat:'SUV',sub:'FF・シリーズハイブリッド',yr:'2026年',kg:1070,lay:'FF',dr:.57,tire:'195/60R17',cda:.8,eng:'raizehv',gb:'eunit',gbAlt:'raizecvt',ty:'ec204',body:'suv',Lm:3995,Hm:1620,wb:2525,c1:'#c33b2f',c2:'#741c15'},
+ {id:'raizeg',gen:'現行（2019年〜）',mk:'トヨタ',model:'ライズ',gr:'Z（1.2Lガソリン）',cat:'SUV',sub:'FF・CVT',yr:'2026年',kg:980,lay:'FF',dr:.57,tire:'195/60R17',cda:.8,eng:'wave',gb:'raizecvt',ty:'ec204',body:'suv',Lm:3995,Hm:1620,wb:2525,c1:'#e3e5e6',c2:'#9b9fa2'},
+ {id:'rav4hv',gen:'現行（2025年〜）',mk:'トヨタ',model:'RAV4',gr:'HYBRID（E-Four）',cat:'SUV',sub:'4WD・ハイブリッド',yr:'2026年',kg:1720,lay:'4WD',dr:.95,tire:'235/60R18',cda:.95,eng:'a25hv4',gb:'eunit',gbAlt:'lc250g',ty:'ps5',body:'suv',Lm:4600,Hm:1685,wb:2690,c1:'#7d8a6b',c2:'#424b37'},
+ {id:'rav4p',gen:'現行（2025年〜）',mk:'トヨタ',model:'RAV4',gr:'PHEV（E-Four）',cat:'SUV',sub:'4WD・PHEV',yr:'2026年',kg:1980,lay:'4WD',dr:.95,tire:'235/50R20',cda:.95,eng:'a25phev',gb:'eunit',gbAlt:'lc250g',ty:'ps5',body:'suv',Lm:4600,Hm:1685,wb:2690,c1:'#e4e5e6',c2:'#9a9ea2'},
+ {id:'harrier',gen:'4代目（2020年〜）',mk:'トヨタ',model:'ハリアー',gr:'HYBRID Z（E-Four）',cat:'SUV',sub:'4WD・ハイブリッド',yr:'2026年',kg:1750,lay:'4WD',dr:.95,tire:'225/55R19',cda:.9,eng:'a25hvh',gb:'eunit',gbAlt:'lc250g',ty:'ps5',body:'suv',Lm:4740,Hm:1660,wb:2690,c1:'#55595f',c2:'#25282c'},
+ {id:'corolla',gen:'12代目（2019年〜）',mk:'トヨタ',model:'カローラ',gr:'W×B（ハイブリッド）',cat:'セダン',sub:'FF・ハイブリッド',yr:'2026年',kg:1370,lay:'FF',dr:.57,tire:'215/45R17',cda:.62,eng:'2zrhv',gb:'eunit',gbAlt:'yariscvt',ty:'ps5',body:'sedan',Lm:4495,Hm:1435,wb:2640,c1:'#e7e8e9',c2:'#9da1a5'},
+ {id:'ctour',gen:'12代目（2019年〜）',mk:'トヨタ',model:'カローラ ツーリング',gr:'W×B（ハイブリッド）',cat:'ステーションワゴン',sub:'FF・ハイブリッド',yr:'2026年',kg:1390,lay:'FF',dr:.57,tire:'215/45R17',cda:.64,eng:'2zrhv',gb:'eunit',gbAlt:'yariscvt',ty:'ps5',body:'hatch',Lm:4495,Hm:1460,wb:2640,c1:'#36506f',c2:'#18273a'},
+ {id:'csport',gen:'12代目（2018年〜）',mk:'トヨタ',model:'カローラ スポーツ',gr:'HYBRID Z',cat:'ハッチバック',sub:'FF・ハイブリッド',yr:'2025年',kg:1390,lay:'FF',dr:.57,tire:'225/40R18',cda:.64,eng:'2zrhv',gb:'eunit',gbAlt:'yariscvt',ty:'ps5',body:'shatch',Lm:4375,Hm:1460,wb:2640,c1:'#2f6fc2',c2:'#153b6e'},
+ {id:'grc6',gen:'現行（2022年〜）',mk:'トヨタ',model:'GRカローラ',gr:'RZ（6MT）',cat:'スポーツ',sub:'4WD・6MT',yr:'2025年',kg:1480,lay:'4WD',dr:.95,tire:'235/40R18',cda:.7,eng:'g16e',gb:'grcmt',ty:'ps4s',body:'shatch',Lm:4410,Hm:1480,wb:2640,c1:'#f2f2f0',c2:'#a2a4a6',wing:1},
+ {id:'grc8',gen:'現行（2022年〜）',mk:'トヨタ',model:'GRカローラ',gr:'RZ（8AT）',cat:'スポーツ',sub:'4WD・8AT',yr:'2025年',kg:1500,lay:'4WD',dr:.95,tire:'235/40R18',cda:.7,eng:'g16e',gb:'grcat',ty:'ps4s',body:'shatch',Lm:4410,Hm:1480,wb:2640,c1:'#5a5e64',c2:'#26292c',wing:1},
+ {id:'ccross',gen:'初代（2021年〜）',mk:'トヨタ',model:'カローラ クロス',gr:'GR SPORT Z S（2.0Lハイブリッド）',cat:'SUV',sub:'FF・ハイブリッド',yr:'2026年',kg:1500,lay:'FF',dr:.57,tire:'225/45R19',cda:.85,eng:'m20hv',gb:'eunit',gbAlt:'yxcvt',ty:'ps5',body:'suv',Lm:4460,Hm:1600,wb:2640,c1:'#e8e8e6',c2:'#9fa09c'},
+ {id:'cxors',gen:'16代目（2022年〜）',mk:'トヨタ',model:'クラウン クロスオーバー',gr:'RS（デュアルブーストハイブリッド）',cat:'セダン',sub:'4WD・ターボハイブリッド',yr:'2026年',kg:1910,lay:'4WD',dr:.95,tire:'225/45R21',cda:.72,eng:'t24dbh',gb:'eunit',gbAlt:'lc250d',ty:'ps4s',body:'sedan',Lm:4930,Hm:1540,wb:2850,c1:'#b8502f',c2:'#5e2614'},
+ {id:'cxoz',gen:'16代目（2022年〜）',mk:'トヨタ',model:'クラウン クロスオーバー',gr:'Z（E-Four）',cat:'セダン',sub:'4WD・ハイブリッド',yr:'2026年',kg:1810,lay:'4WD',dr:.95,tire:'225/55R19',cda:.72,eng:'a25hv4',gb:'eunit',gbAlt:'lc250d',ty:'ps5',body:'sedan',Lm:4930,Hm:1540,wb:2850,c1:'#5a5f66',c2:'#26292d'},
+ {id:'csporz',gen:'16代目（2023年〜）',mk:'トヨタ',model:'クラウン スポーツ',gr:'Z（ハイブリッド）',cat:'SUV',sub:'4WD・ハイブリッド',yr:'2026年',kg:1810,lay:'4WD',dr:.95,tire:'225/45R21',cda:.85,eng:'a25hv4',gb:'eunit',gbAlt:'lc250d',ty:'ps4s',body:'suv',Lm:4720,Hm:1565,wb:2770,c1:'#c9413a',c2:'#6e1d18'},
+ {id:'csporrs',gen:'16代目（2023年〜）',mk:'トヨタ',model:'クラウン スポーツ',gr:'RS（プラグインハイブリッド）',cat:'SUV',sub:'4WD・PHEV',yr:'2026年',kg:2030,lay:'4WD',dr:.95,tire:'235/45R21',cda:.85,eng:'a25p134',gb:'eunit',gbAlt:'lc250d',ty:'ps4s',body:'suv',Lm:4720,Hm:1570,wb:2770,c1:'#e5e6e7',c2:'#9b9fa3'},
+ {id:'velt',gen:'3代目（2023年〜）',mk:'トヨタ',model:'ヴェルファイア',gr:'Z Premier（ターボ）',cat:'ミニバン',sub:'FF・8AT',yr:'2026年',kg:2180,lay:'FF',dr:.57,tire:'225/55R19（推定）',cda:1.0,eng:'t24t',gb:'vel8at',ty:'ps5',body:'kei',Lm:4995,Hm:1945,wb:3000,c1:'#4a4f57',c2:'#1d2024'},
+ {id:'velhv',gen:'3代目（2023年〜）',mk:'トヨタ',model:'ヴェルファイア',gr:'Z（ハイブリッド）',cat:'ミニバン',sub:'FF・ハイブリッド',yr:'2026年',kg:2190,lay:'FF',dr:.57,tire:'225/55R19（推定）',cda:1.0,eng:'a25v',gb:'eunit',gbAlt:'vel8at',ty:'ps5',body:'kei',Lm:4995,Hm:1945,wb:3000,c1:'#f1efe9',c2:'#a9a59b'},
+ {id:'lc250d',gen:'250系（2024年〜）',mk:'トヨタ',model:'ランドクルーザー250',gr:'ZX（ディーゼル）',cat:'オフロード',sub:'4WD・8AT',yr:'2026年',kg:2410,lay:'4WD',dr:.95,tire:'265/60R20',cda:1.25,eng:'1gd',gb:'lc250d',ty:'ps5',body:'suv',Lm:4925,Hm:1935,wb:2850,c1:'#c9b98f',c2:'#7e7050'},
+ {id:'lc250g',gen:'250系（2024年〜）',mk:'トヨタ',model:'ランドクルーザー250',gr:'VX（ガソリン）',cat:'オフロード',sub:'4WD・6AT',yr:'2026年',kg:2380,lay:'4WD',dr:.95,tire:'265/65R18',cda:1.25,eng:'2tr',gb:'lc250g',ty:'ps5',body:'suv',Lm:4925,Hm:1925,wb:2850,c1:'#e6e4dc',c2:'#9e9a8e'},
+ {id:'bz4xf',gen:'初代（2022年〜）',mk:'トヨタ',model:'bZ4X',gr:'Z（FWD）',cat:'SUV',sub:'FF・電気自動車',yr:'2026年',kg:1900,lay:'FF',dr:.57,tire:'235/50R20（オプション、重量は装着時）',cda:.85,eng:'bz4xf',gb:'eunit',gbAlt:'lc250d',ty:'ps5',body:'suv',Lm:4690,Hm:1650,wb:2850,c1:'#d9dde0',c2:'#7f878d'},
+ {id:'bz4xa',gen:'初代（2022年〜）',mk:'トヨタ',model:'bZ4X',gr:'Z（4WD）',cat:'SUV',sub:'4WD・電気自動車',yr:'2026年',kg:2010,lay:'4WD',dr:.95,tire:'235/50R20（オプション、重量は装着時）',cda:.85,eng:'bz4xa',gb:'eunit',gbAlt:'lc250d',ty:'ps5',body:'suv',Lm:4690,Hm:1650,wb:2850,c1:'#38495c',c2:'#18212b'},
+ {id:'century',gen:'3代目（2018年〜）',mk:'トヨタ',model:'センチュリー',gr:'セダン',cat:'セダン',sub:'FR・ハイブリッド',yr:'2025年',kg:2370,lay:'FR',dr:.6,tire:'225/55R18',cda:.75,eng:'2urhv',gb:'eunit',gbAlt:'lc250g',ty:'ps5',body:'sedan',Lm:5335,Hm:1505,wb:3090,c1:'#4a4f57',c2:'#1d2024'},
+ {id:'mirai',gen:'2代目（2020年〜）',mk:'トヨタ',model:'MIRAI',gr:'Z',cat:'セダン',sub:'FR・燃料電池車',yr:'2026年',kg:1950,lay:'FR',dr:.6,tire:'245/45ZR20',cda:.66,eng:'mirai',gb:'eunit',gbAlt:'lc250g',ty:'ps5',body:'sedan',Lm:4975,Hm:1470,wb:2920,c1:'#3a5f8a',c2:'#1a2d44'},
+ {id:'lbx',gen:'初代（2023年〜）',mk:'レクサス',model:'LBX',gr:'Elegant',cat:'SUV',sub:'FF・ハイブリッド',yr:'2026年',kg:1300,lay:'FF',dr:.57,tire:'225/55R18（推定）',cda:.75,eng:'lbxhv',gb:'eunit',gbAlt:'yxcvt',ty:'ps5',body:'suv',Lm:4190,Hm:1545,wb:2580,c1:'#b9a27a',c2:'#6d5c3f'},
+ {id:'lbxrr6',gen:'初代（2023年〜）',mk:'レクサス',model:'LBX',gr:'MORIZO RR（6MT）',cat:'スポーツ',sub:'4WD・6MT',yr:'2026年',kg:1440,lay:'4WD',dr:.95,tire:'235/45R18（推定）',cda:.75,eng:'g16e',gb:'grcmt',ty:'ps4s',body:'suv',Lm:4190,Hm:1535,wb:2580,c1:'#e8b830',c2:'#8f6c10'},
+ {id:'lbxrr8',gen:'初代（2023年〜）',mk:'レクサス',model:'LBX',gr:'MORIZO RR（8AT）',cat:'スポーツ',sub:'4WD・8AT',yr:'2026年',kg:1470,lay:'4WD',dr:.95,tire:'235/45R18（推定）',cda:.75,eng:'g16e',gb:'grcat',ty:'ps4s',body:'suv',Lm:4190,Hm:1535,wb:2580,c1:'#4a4f57',c2:'#1d2024'},
+ {id:'ux',gen:'初代（2018年〜）',mk:'レクサス',model:'UX',gr:'UX300h version L',cat:'SUV',sub:'FF・ハイブリッド',yr:'2026年',kg:1520,lay:'FF',dr:.57,tire:'225/50R18（推定）',cda:.75,eng:'uxhv',gb:'eunit',gbAlt:'yxcvt',ty:'ps5',body:'suv',Lm:4495,Hm:1540,wb:2640,c1:'#d9dbdc',c2:'#8b9094'},
+ {id:'rz350',gen:'初代（2023年〜）',mk:'レクサス',model:'RZ',gr:'RZ350e version L（FWD）',cat:'SUV',sub:'FF・電気自動車',yr:'2026年',kg:1950,lay:'FF',dr:.57,tire:'235/60R18（推定）',cda:.85,eng:'rz350',gb:'eunit',gbAlt:'rx8at',ty:'ps5',body:'suv',Lm:4805,Hm:1635,wb:2850,c1:'#6b8fb0',c2:'#304a63'},
+ {id:'rz550',gen:'初代（2023年〜）',mk:'レクサス',model:'RZ',gr:'RZ550e F SPORT（AWD）',cat:'SUV',sub:'4WD・電気自動車',yr:'2026年',kg:2120,lay:'4WD',dr:.95,tire:'255/50R20（推定）',cda:.85,eng:'rz550',gb:'eunit',gbAlt:'rx8at',ty:'ps4s',body:'suv',Lm:4805,Hm:1635,wb:2850,c1:'#e6e7e8',c2:'#9a9ea2'},
+ {id:'nxhv',gen:'2代目（2021年〜）',mk:'レクサス',model:'NX',gr:'NX350h（AWD）',cat:'SUV',sub:'4WD・ハイブリッド',yr:'2026年',kg:1820,lay:'4WD',dr:.95,tire:'235/60R18（推定）',cda:.9,eng:'nxhv',gb:'eunit',gbAlt:'rx8at',ty:'ps5',body:'suv',Lm:4690,Hm:1660,wb:2690,c1:'#8a3a34',c2:'#4a1c19'},
+ {id:'nxp',gen:'2代目（2021年〜）',mk:'レクサス',model:'NX',gr:'NX450h+（AWD）',cat:'SUV',sub:'4WD・PHEV',yr:'2026年',kg:2070,lay:'4WD',dr:.95,tire:'235/60R18（推定）',cda:.9,eng:'nxphev',gb:'eunit',gbAlt:'rx8at',ty:'ps5',body:'suv',Lm:4690,Hm:1660,wb:2690,c1:'#d7d9da',c2:'#8c9195'},
+ {id:'rx350',gen:'5代目（2022年〜）',mk:'レクサス',model:'RX',gr:'RX350（FF）',cat:'SUV',sub:'FF・8AT',yr:'2026年',kg:1870,lay:'FF',dr:.57,tire:'235/60R21（推定）',cda:.9,eng:'t24t',gb:'rx8at',ty:'ps5',body:'suv',Lm:4890,Hm:1705,wb:2850,c1:'#c4c7c9',c2:'#72777b'},
+ {id:'rx500h',gen:'5代目（2022年〜）',mk:'レクサス',model:'RX',gr:'RX500h F SPORT（AWD）',cat:'SUV',sub:'4WD・ターボハイブリッド',yr:'2026年',kg:2100,lay:'4WD',dr:.95,tire:'235/50R21（推定）',cda:.9,eng:'rx500h',gb:'eunit',gbAlt:'rx8at',ty:'ps4s',body:'suv',Lm:4890,Hm:1700,wb:2850,c1:'#3c5a86',c2:'#1a2a42'},
+ {id:'rxp',gen:'5代目（2022年〜）',mk:'レクサス',model:'RX',gr:'RX450h+（AWD）',cat:'SUV',sub:'4WD・PHEV',yr:'2026年',kg:2160,lay:'4WD',dr:.95,tire:'235/60R21（推定）',cda:.9,eng:'rxphev',gb:'eunit',gbAlt:'rx8at',ty:'ps5',body:'suv',Lm:4890,Hm:1705,wb:2850,c1:'#e8e8e6',c2:'#a0a19c'},
+ {id:'es',gen:'7代目（2018年〜）',mk:'レクサス',model:'ES',gr:'ES350h version L（AWD）',cat:'セダン',sub:'4WD・ハイブリッド',yr:'2026年',kg:1880,lay:'4WD',dr:.95,tire:'235/45R19（推定）',cda:.66,eng:'nxhv',gb:'eunit',gbAlt:'rx8at',ty:'ps5',body:'sedan',Lm:5140,Hm:1555,wb:2950,c1:'#5a5f66',c2:'#26292d'},
+ {id:'is',gen:'3代目（2013年〜）',mk:'レクサス',model:'IS',gr:'IS300h',cat:'セダン',sub:'FR・ハイブリッド',yr:'2026年',kg:1710,lay:'FR',dr:.6,tire:'235/40R19（推定）',cda:.64,eng:'ishv',gb:'eunit',gbAlt:'rcf8',ty:'ps4s',body:'sedan',Lm:4720,Hm:1435,wb:2800,c1:'#d6d8da',c2:'#868b90'},
+ {id:'ls',gen:'5代目（2017年〜）',mk:'レクサス',model:'LS',gr:'LS500h version L',cat:'セダン',sub:'FR・ハイブリッド',yr:'2026年',kg:2270,lay:'FR',dr:.6,tire:'245/45R20',cda:.68,eng:'lshv',gb:'eunit',gbAlt:'rcf8',ty:'ps5',body:'sedan',Lm:5235,Hm:1450,wb:3125,c1:'#4c5158',c2:'#1f2226'},
+ {id:'rcf',gen:'初代（2014年〜）',mk:'レクサス',model:'RC F',gr:'標準',cat:'スポーツ',sub:'FR・8AT',yr:'2026年',kg:1720,lay:'FR',dr:.6,tire:'275/35R19（推定）',cda:.68,eng:'2urrcf',gb:'rcf8',ty:'ps4s',body:'coupe',Lm:4710,Hm:1390,wb:2730,c1:'#2f62b8',c2:'#15306a'},
+ {id:'lx',gen:'4代目（2022年〜）',mk:'レクサス',model:'LX',gr:'LX700h EXECUTIVE',cat:'オフロード',sub:'4WD・10AT・ハイブリッド',yr:'2026年',kg:2770,lay:'4WD',dr:.95,tire:'265/55R20（推定）',cda:1.3,eng:'v35lx',gb:'lc10at',ty:'ps5',body:'suv',Lm:5100,Hm:1895,wb:2850,c1:'#d9d6cc',c2:'#8f8b7f'},
+ {id:'lm',gen:'2代目（2023年〜）',mk:'レクサス',model:'LM',gr:'LM500h EXECUTIVE',cat:'ミニバン',sub:'4WD・ターボハイブリッド',yr:'2026年',kg:2460,lay:'4WD',dr:.95,tire:'225/65R17（選べるサイズの1つ）',cda:1.05,eng:'rx500h',gb:'eunit',gbAlt:'rx8at',ty:'ps5',body:'kei',Lm:5125,Hm:1955,wb:3000,c1:'#5a5f66',c2:'#26292d'},
+ {id:'fit',gen:'4代目（2020年〜）',mk:'ホンダ',model:'フィット',gr:'e:HEV Z',cat:'コンパクト',sub:'FF・e:HEV',yr:'2026年',kg:1210,lay:'FF',dr:.57,tire:'185/60R15',cda:.66,eng:'lebfit',gb:'eunit',gbAlt:'wrvcvt',ty:'nh200c',body:'shatch',Lm:4080,Hm:1540,wb:2530,c1:'#e7c44a',c2:'#91761c'},
+ {id:'freed',gen:'3代目（2024年〜）',mk:'ホンダ',model:'フリード',gr:'e:HEV AIR EX',cat:'ミニバン',sub:'FF・e:HEV',yr:'2026年',kg:1480,lay:'FF',dr:.57,tire:'185/65R15',cda:.85,eng:'lebfreed',gb:'eunit',gbAlt:'wrvcvt',ty:'nh200c',body:'kei',Lm:4310,Hm:1755,wb:2740,c1:'#9fb7a8',c2:'#566c5f'},
+ {id:'vezel',gen:'2代目（2021年〜）',mk:'ホンダ',model:'ヴェゼル',gr:'e:HEV Z',cat:'SUV',sub:'FF・e:HEV',yr:'2024年',kg:1380,lay:'FF',dr:.57,tire:'225/50R18',cda:.78,eng:'lecvez',gb:'eunit',gbAlt:'wrvcvt',ty:'ps5',body:'suv',Lm:4330,Hm:1590,wb:2610,c1:'#5d6f86',c2:'#2c3746'},
+ {id:'wrv',gen:'初代（2024年〜）',mk:'ホンダ',model:'WR-V',gr:'Z+',cat:'SUV',sub:'FF・CVT',yr:'2026年',kg:1230,lay:'FF',dr:.57,tire:'215/55R17',cda:.8,eng:'l15d',gb:'wrvcvt',ty:'ec204',body:'suv',Lm:4325,Hm:1650,wb:2650,c1:'#e5e6e7',c2:'#9b9fa3'},
+ {id:'zrv',gen:'初代（2023年〜）',mk:'ホンダ',model:'ZR-V',gr:'e:HEV X',cat:'SUV',sub:'FF・e:HEV',yr:'2026年',kg:1560,lay:'FF',dr:.57,tire:'225/55R18',cda:.82,eng:'lfczrv',gb:'eunit',gbAlt:'wrvcvt',ty:'ps5',body:'suv',Lm:4570,Hm:1620,wb:2655,c1:'#8a2f2a',c2:'#4a1714'},
+ {id:'step',gen:'6代目（2022年〜）',mk:'ホンダ',model:'ステップワゴン',gr:'e:HEV スパーダ',cat:'ミニバン',sub:'FF・e:HEV',yr:'2025年',kg:1840,lay:'FF',dr:.57,tire:'205/60R16',cda:.95,eng:'lfastep',gb:'eunit',gbAlt:'wrvcvt',ty:'ec204',body:'kei',Lm:4830,Hm:1840,wb:2890,c1:'#2f4c6e',c2:'#15243a'},
+ {id:'accord',gen:'11代目（2024年〜）',mk:'ホンダ',model:'アコード',gr:'e:HEV',cat:'セダン',sub:'FF・e:HEV',yr:'2026年',kg:1580,lay:'FF',dr:.57,tire:'235/45R18',cda:.6,eng:'lfdacc',gb:'eunit',gbAlt:'wrvcvt',ty:'ps5',body:'sedan',Lm:4975,Hm:1450,wb:2830,c1:'#c3c7ca',c2:'#6f757a'},
+ {id:'none',gen:'2代目（2020年〜）',mk:'ホンダ',model:'N-ONE',gr:'RS（6MT）',cat:'軽',sub:'FF・6MT',yr:'2023年〜',kg:840,lay:'FF',dr:.57,tire:'165/55R15',cda:.72,eng:'s07b',gb:'nonemt',ty:'ec204',body:'shatch',Lm:3395,Hm:1545,wb:2520,c1:'#e4a43a',c2:'#8f6216'},
+ {id:'nwgnt',gen:'2代目（2019年〜）',mk:'ホンダ',model:'N-WGN',gr:'カスタム ターボ',cat:'軽',sub:'FF・CVT',yr:'2026年',kg:910,lay:'FF',dr:.57,tire:'165/55R15',cda:.8,eng:'s07b',gb:'nwgnt',ty:'ec204',body:'kei',Lm:3395,Hm:1695,wb:2520,c1:'#575c62',c2:'#24272b'},
+ {id:'nwgnl',gen:'2代目（2019年〜）',mk:'ホンダ',model:'N-WGN',gr:'L',cat:'軽',sub:'FF・CVT',yr:'2026年',kg:850,lay:'FF',dr:.57,tire:'155/65R14',cda:.8,eng:'s07bna',gb:'nwgnna',ty:'ec204',body:'kei',Lm:3395,Hm:1675,wb:2520,c1:'#e8e3d4',c2:'#a39d8b'},
+ {id:'note',gen:'E13（2020年〜）',mk:'日産',model:'ノート',gr:'X（e-POWER）',cat:'コンパクト',sub:'FF・e-POWER',yr:'2023年',kg:1220,lay:'FF',dr:.57,tire:'185/60R16',cda:.65,eng:'em47n',gb:'eunit',gbAlt:'rooxcvt',ty:'ec204',body:'shatch',Lm:4045,Hm:1520,wb:2580,c1:'#d8dde2',c2:'#7c858d'},
+ {id:'aura',gen:'FE13（2021年〜）',mk:'日産',model:'オーラ',gr:'G（e-POWER）',cat:'コンパクト',sub:'FF・e-POWER',yr:'2023年',kg:1260,lay:'FF',dr:.57,tire:'205/50R17',cda:.64,eng:'em47a',gb:'eunit',gbAlt:'rooxcvt',ty:'ps5',body:'shatch',Lm:4045,Hm:1525,wb:2580,c1:'#6d7c8c',c2:'#323b45'},
+ {id:'auran',gen:'FE13（2021年〜）',mk:'日産',model:'オーラ',gr:'NISMO',cat:'コンパクト',sub:'FF・e-POWER',yr:'2023年',kg:1270,lay:'FF',dr:.57,tire:'205/50ZR17',cda:.64,eng:'em47a',gb:'eunit',gbAlt:'rooxcvt',ty:'ps4s',body:'shatch',Lm:4125,Hm:1505,wb:2580,c1:'#5a5e65',c2:'#26292d'},
+ {id:'kicks',gen:'P15（2020年〜）',mk:'日産',model:'キックス',gr:'X（e-POWER）',cat:'SUV',sub:'FF・e-POWER',yr:'2024年',kg:1360,lay:'FF',dr:.57,tire:'205/55R17',cda:.78,eng:'em47k',gb:'eunit',gbAlt:'rooxcvt',ty:'ec204',body:'suv',Lm:4290,Hm:1605,wb:2620,c1:'#c8541f',c2:'#6e2a0c'},
+ {id:'xtr',gen:'T33（2022年〜）',mk:'日産',model:'エクストレイル',gr:'X e-4ORCE',cat:'SUV',sub:'4WD・e-POWER',yr:'2024年',kg:1890,lay:'4WD',dr:.95,tire:'235/60R18',cda:.92,eng:'xtr4',gb:'eunit',gbAlt:'serenacvt',ty:'ps5',body:'suv',Lm:4665,Hm:1720,wb:2705,c1:'#e4e6e8',c2:'#8b9096'},
+ {id:'xtrn',gen:'T33（2022年〜）',mk:'日産',model:'エクストレイル',gr:'NISMO アドバンスドパッケージ e-4ORCE',cat:'SUV',sub:'4WD・e-POWER',yr:'2025年',kg:1890,lay:'4WD',dr:.95,tire:'255/45R20',cda:.92,eng:'xtr4',gb:'eunit',gbAlt:'serenacvt',ty:'ps4s',body:'suv',Lm:4705,Hm:1720,wb:2705,c1:'#5a5e65',c2:'#26292d'},
+ {id:'serenae',gen:'C28（2022年〜）',mk:'日産',model:'セレナ',gr:'e-POWER ルキシオン',cat:'ミニバン',sub:'FF・e-POWER',yr:'2023年',kg:1850,lay:'FF',dr:.57,tire:'205/65R16',cda:.95,eng:'em57s',gb:'eunit',gbAlt:'serenacvt',ty:'ec204',body:'kei',Lm:4765,Hm:1885,wb:2870,c1:'#f0f1f2',c2:'#a1a6ab'},
+ {id:'sakura',gen:'B6AW（2022年〜）',mk:'日産',model:'サクラ',gr:'G',cat:'軽',sub:'FF・電気自動車',yr:'2024年',kg:1080,lay:'FF',dr:.57,tire:'155/65R14',cda:.78,eng:'mm48s',gb:'eunit',gbAlt:'rooxcvt',ty:'ec204',body:'kei',Lm:3395,Hm:1655,wb:2495,c1:'#c9a27a',c2:'#6f5236'},
+ {id:'ariya',gen:'FE0（2022年〜）',mk:'日産',model:'アリア',gr:'B6（2WD）',cat:'SUV',sub:'FF・電気自動車',yr:'2026年',kg:1920,lay:'FF',dr:.57,tire:'235/55R19',cda:.78,eng:'am67',gb:'eunit',gbAlt:'serenacvt',ty:'ps5',body:'suv',Lm:4595,Hm:1655,wb:2775,c1:'#9a8a6e',c2:'#4c4232'},
+ {id:'ariyan',gen:'FE0（2022年〜）',mk:'日産',model:'アリア',gr:'NISMO B9 e-4ORCE',cat:'SUV',sub:'4WD・電気自動車',yr:'2024年',kg:2220,lay:'4WD',dr:.95,tire:'255/45R20',cda:.8,eng:'am67n',gb:'eunit',gbAlt:'serenacvt',ty:'ps4s',body:'suv',Lm:4650,Hm:1660,wb:2775,c1:'#5a5e65',c2:'#26292d'},
+ {id:'leaf',gen:'3代目 B7（2025年〜）',mk:'日産',model:'リーフ',gr:'B7 G',cat:'コンパクト',sub:'FF・電気自動車',yr:'2026年',kg:1920,lay:'FF',dr:.57,tire:'235/45R19',cda:.6,eng:'ym52',gb:'eunit',gbAlt:'serenacvt',ty:'ps5',body:'hatch',Lm:4360,Hm:1550,wb:2690,c1:'#5a7d8f',c2:'#283a44'},
+ {id:'roox',gen:'B44A（2020〜2025年）',mk:'日産',model:'ルークス',gr:'ハイウェイスター X',cat:'軽',sub:'FF・CVT',yr:'2024年',kg:960,lay:'FF',dr:.57,tire:'155/65R14',cda:.82,eng:'br06',gb:'rooxcvt',ty:'ec204',body:'kei',Lm:3395,Hm:1780,wb:2495,c1:'#e8e2d0',c2:'#8f8a78'},
+ {id:'gtr',gen:'R35（2007〜2025年）',mk:'日産',model:'GT-R',gr:'Premium edition',cat:'スポーツ',sub:'4WD・6速DCT',yr:'2023年',kg:1770,lay:'4WD',dr:.95,tire:'285/35ZRF20（後輪）',cda:.56,eng:'vr38',gb:'gtrdct',ty:'ps4s',body:'coupe',Lm:4710,Hm:1370,wb:2780,c1:'#b9bec3',c2:'#5c6268',wing:1},
+ {id:'gtrn',gen:'R35（2007〜2025年）',mk:'日産',model:'GT-R',gr:'NISMO',cat:'スポーツ',sub:'4WD・6速DCT',yr:'2023年',kg:1740,lay:'4WD',dr:.95,tire:'285/35ZRF20（後輪）',cda:.56,eng:'vr38n',gb:'gtrdct',ty:'re71rs',body:'coupe',Lm:4690,Hm:1370,wb:2780,c1:'#eceef0',c2:'#9aa0a6',wing:1},
+ {id:'roadster',gen:'ND（2015年〜）',mk:'マツダ',model:'ロードスター',gr:'S',cat:'スポーツ',sub:'ND・FR・6MT',yr:'2025年',kg:1010,lay:'FR',dr:.6,tire:'195/50R16',cda:.62,eng:'p5vprs',gb:'ndmt',ty:'ad09',body:'roadster',Lm:3915,Hm:1235,wb:2310,c1:'#c0262d',c2:'#6b1013'},
+ {id:'mazda2',gen:'DJ（2014年〜）',mk:'マツダ',model:'MAZDA2',gr:'15S（4WD）',cat:'コンパクト',sub:'4WD・6AT',yr:'2021年',kg:1140,lay:'4WD',dr:.95,tire:'185/65R15',cda:.66,eng:'p5vps',gb:'mz6at',ty:'ec204',body:'shatch',Lm:4065,Hm:1525,wb:2570,c1:'#8e98a3',c2:'#434b54'},
+ {id:'mazda3',gen:'BP（2019年〜）',mk:'マツダ',model:'MAZDA3 ファストバック',gr:'XD Sパッケージ',cat:'ハッチバック',sub:'FF・6AT・ディーゼル',yr:'2025年',kg:1420,lay:'FF',dr:.57,tire:'215/45R18',cda:.62,eng:'s8dpts',gb:'mz6atd',ty:'ps5',body:'hatch',Lm:4460,Hm:1440,wb:2725,c1:'#b3242b',c2:'#5e0f12'},
+ {id:'cx30',gen:'DM（2019年〜）',mk:'マツダ',model:'CX-30',gr:'20S Sパッケージ',cat:'SUV',sub:'FF・6AT',yr:'2024年',kg:1420,lay:'FF',dr:.57,tire:'215/55R18',cda:.74,eng:'pevps',gb:'mz6at',ty:'ps5',body:'suv',Lm:4395,Hm:1540,wb:2655,c1:'#7d8a93',c2:'#3a4249'},
+ {id:'cx5',gen:'KF（2017〜2026年）',mk:'マツダ',model:'CX-5',gr:'25S スポーツアピアランス',cat:'SUV',sub:'FF・6AT',yr:'2025年',kg:1590,lay:'FF',dr:.57,tire:'225/55R19',cda:.85,eng:'pyrps',gb:'mz6at',ty:'ps5',body:'suv',Lm:4575,Hm:1690,wb:2700,c1:'#5f6b75',c2:'#2a3036'},
+ {id:'cx60',gen:'KH（2022年〜）',mk:'マツダ',model:'CX-60',gr:'XD-HYBRID エクスクルーシブスポーツ',cat:'SUV',sub:'4WD・8AT・ディーゼル',yr:'2024年',kg:1910,lay:'4WD',dr:.95,tire:'235/50R20',cda:.9,eng:'t3vpth',gb:'mz8at',ty:'ps5',body:'suv',Lm:4740,Hm:1685,wb:2870,c1:'#8c1d24',c2:'#4a0d11'},
+ {id:'brz',gen:'ZD8（2021年〜）',mk:'スバル',model:'BRZ',gr:'S（6MT）',cat:'スポーツ',sub:'ZD8・FR・6MT',yr:'2025年',kg:1270,lay:'FR',dr:.6,tire:'215/40R18',cda:.72,eng:'fa24',gb:'brzmt',ty:'ps4s',body:'coupe',Lm:4265,Hm:1310,wb:2575,c1:'#2a5fb0',c2:'#14315f'},
+ {id:'levorg',gen:'VN（2020年〜）',mk:'スバル',model:'レヴォーグ',gr:'STI Sport R EX',cat:'ステーションワゴン',sub:'4WD・CVT',yr:'2023年',kg:1640,lay:'4WD',dr:.95,tire:'225/45R18',cda:.7,eng:'fa24t',gb:'wrxcvt',ty:'ps4s',body:'hatch',Lm:4755,Hm:1500,wb:2670,c1:'#3c5a7a',c2:'#1b2a3a'},
+ {id:'crosstrek',gen:'GU（2022年〜）',mk:'スバル',model:'クロストレック',gr:'Premium S:HEV EX',cat:'SUV',sub:'4WD・ハイブリッド',yr:'2025年',kg:1660,lay:'4WD',dr:.95,tire:'225/55R18',cda:.8,eng:'fb25hv',gb:'eunit',gbAlt:'cb18cvt',ty:'ps5',body:'suv',Lm:4480,Hm:1575,wb:2670,c1:'#d07a2a',c2:'#6e3c10'},
+ {id:'foresterst',gen:'SK（2018〜2025年）',mk:'スバル',model:'フォレスター',gr:'STI Sport',cat:'SUV',sub:'4WD・CVT',yr:'2022年',kg:1570,lay:'4WD',dr:.95,tire:'225/55R18',cda:.88,eng:'cb18',gb:'cb18cvt',ty:'ps5',body:'suv',Lm:4640,Hm:1715,wb:2670,c1:'#5b6168',c2:'#2a2e33'},
+ {id:'solterra',gen:'初代（2022年〜）',mk:'スバル',model:'ソルテラ',gr:'ET-HS（AWD）',cat:'SUV',sub:'4WD・電気自動車',yr:'2026年',kg:2000,lay:'4WD',dr:.95,tire:'235/50R20（資料に無く、兄弟車bZ4X Zと同じと仮定）',cda:.85,eng:'solt',gb:'eunit',gbAlt:'cb18cvt',ty:'ps5',body:'suv',Lm:4690,Hm:1650,wb:2850,c1:'#c9ced3',c2:'#6d747b'},
+ {id:'delica',gen:'D:5（2007年〜）',mk:'三菱',model:'デリカD:5',gr:'P',cat:'ミニバン',sub:'4WD・8AT・ディーゼル',yr:'2026年',kg:1980,lay:'4WD',dr:.95,tire:'225/55R18',cda:1.0,eng:'4n14',gb:'d5at',ty:'ec204',body:'kei',Lm:4800,Hm:1875,wb:2850,c1:'#4d5a4a',c2:'#232a21'},
+ {id:'outlander',gen:'GN0W（2021年〜）',mk:'三菱',model:'アウトランダーPHEV',gr:'G（5人乗り）',cat:'SUV',sub:'4WD・PHEV',yr:'2025年',kg:2110,lay:'4WD',dr:.95,tire:'255/45R20',cda:.95,eng:'olphev',gb:'eunit',gbAlt:'d5at',ty:'ps5',body:'suv',Lm:4720,Hm:1750,wb:2705,c1:'#8a8f94',c2:'#3f4448'},
+ {id:'eclipse',gen:'GL3W（2020〜2026年）',mk:'三菱',model:'エクリプスクロスPHEV',gr:'G',cat:'SUV',sub:'4WD・PHEV',yr:'2023年',kg:1920,lay:'4WD',dr:.95,tire:'225/55R18',cda:.85,eng:'ecphev',gb:'eunit',gbAlt:'d5at',ty:'ps5',body:'suv',Lm:4545,Hm:1685,wb:2670,c1:'#b01e2a',c2:'#5c0d14'},
+ {id:'delicamini',gen:'B38A（2023〜2025年）',mk:'三菱',model:'デリカミニ',gr:'T プレミアム（4WD）',cat:'軽',sub:'4WD・CVT',yr:'2024年',kg:1060,lay:'4WD',dr:.95,tire:'165/60R15',cda:.85,eng:'br06t',gb:'rooxcvt',ty:'ec204',body:'kei',Lm:3395,Hm:1830,wb:2495,c1:'#7c8a6a',c2:'#3c4530'},
+ {id:'swifts',gen:'ZC33S（2017〜2025年）',mk:'スズキ',model:'スイフトスポーツ',gr:'ファイナルエディション（6MT）',cat:'スポーツ',sub:'FF・6MT',yr:'2025年',kg:970,lay:'FF',dr:.6,tire:'195/45R17',cda:.66,eng:'k14c',gb:'swsmt',ty:'ps4s',body:'shatch',Lm:3890,Hm:1500,wb:2450,c1:'#e6c21e',c2:'#8a7208'},
+ {id:'swift',gen:'5代目 ZC/ZD（2023年〜）',mk:'スズキ',model:'スイフト',gr:'HYBRID MZ',cat:'コンパクト',sub:'FF・CVT',yr:'2024年',kg:950,lay:'FF',dr:.57,tire:'185/55R16',cda:.64,eng:'z12e',gb:'swcvt',ty:'ec204',body:'shatch',Lm:3860,Hm:1500,wb:2450,c1:'#3d7cc9',c2:'#1b3e6b'},
+ {id:'spacia',gen:'3代目 MK94S（2023年〜）',mk:'スズキ',model:'スペーシア カスタム',gr:'HYBRID XS',cat:'軽',sub:'FF・CVT',yr:'2024年',kg:910,lay:'FF',dr:.57,tire:'165/55R15',cda:.85,eng:'r06d',gb:'szcvt',ty:'ec204',body:'kei',Lm:3395,Hm:1785,wb:2460,c1:'#5a6470',c2:'#262c33'},
+ {id:'hustler',gen:'2代目 MR92S（2020年〜）',mk:'スズキ',model:'ハスラー',gr:'HYBRID G（4WD）',cat:'軽',sub:'4WD・CVT',yr:'2026年',kg:880,lay:'4WD',dr:.95,tire:'165/60R15',cda:.8,eng:'r06d',gb:'szcvt',ty:'ec204',body:'kei',Lm:3395,Hm:1680,wb:2460,c1:'#e98a2a',c2:'#8a4c0e'},
+ {id:'sierra',gen:'JB74W（2018年〜）',mk:'スズキ',model:'ジムニーシエラ',gr:'JC（5MT）',cat:'オフロード',sub:'パートタイム4WD・5MT',yr:'2025年',kg:1100,lay:'4WD',dr:.95,tire:'195/80R15',cda:1.15,eng:'k15b',gb:'sierramt',ty:'ec204',body:'suv',Lm:3550,Hm:1730,wb:2250,c1:'#c9b98f',c2:'#6f6343'},
+ {id:'fronx',gen:'初代（2024年〜）',mk:'スズキ',model:'フロンクス',gr:'ベース（4WD）',cat:'SUV',sub:'4WD・6AT',yr:'2024年',kg:1130,lay:'4WD',dr:.95,tire:'195/60R16',cda:.74,eng:'k15c',gb:'fx6at',ty:'ec204',body:'suv',Lm:3995,Hm:1550,wb:2520,c1:'#9d3b2f',c2:'#521b14'},
+ {id:'alto',gen:'9代目 HA37S（2021年〜）',mk:'スズキ',model:'アルト',gr:'L',cat:'軽',sub:'FF・CVT',yr:'2022年',kg:680,lay:'FF',dr:.57,tire:'155/65R14',cda:.72,eng:'r06ana',gb:'szcvt',ty:'ec204',body:'kei',Lm:3395,Hm:1525,wb:2460,c1:'#e8e9ea',c2:'#9aa0a6'},
+ {id:'solio',gen:'4代目 MA37S（2020年〜）',mk:'スズキ',model:'ソリオ バンディット',gr:'HYBRID MV',cat:'コンパクト',sub:'FF・CVT',yr:'2024年',kg:1000,lay:'FF',dr:.57,tire:'165/65R15',cda:.85,eng:'k12c',gb:'swcvt',ty:'ec204',body:'kei',Lm:3790,Hm:1745,wb:2480,c1:'#4a4f57',c2:'#1f2226'},
+ {id:'tanto',gen:'4代目 LA650S（2019年〜）',mk:'ダイハツ',model:'タント カスタム',gr:'RS リミテッド（4WD）',cat:'軽',sub:'4WD・CVT',yr:'2025年',kg:980,lay:'4WD',dr:.95,tire:'165/55R15',cda:.85,eng:'kf',gb:'dcvt',ty:'ec204',body:'kei',Lm:3395,Hm:1775,wb:2460,c1:'#6a7480',c2:'#2c3138'},
+ {id:'taft',gen:'LA900S（2020年〜）',mk:'ダイハツ',model:'タフト',gr:'Gターボ ダーククロムベンチャー',cat:'軽',sub:'FF・CVT',yr:'2024年',kg:840,lay:'FF',dr:.57,tire:'165/65R15',cda:.8,eng:'kf',gb:'dcvt',ty:'ec204',body:'suv',Lm:3395,Hm:1630,wb:2460,c1:'#8b9a7a',c2:'#435038'},
+ {id:'move',gen:'7代目 LA850S（2025年〜）',mk:'ダイハツ',model:'ムーヴ',gr:'RS',cat:'軽',sub:'FF・CVT',yr:'2025年',kg:890,lay:'FF',dr:.57,tire:'165/55R15',cda:.8,eng:'kf',gb:'dcvt',ty:'ec204',body:'kei',Lm:3395,Hm:1655,wb:2460,c1:'#7a8fa3',c2:'#36424e'},
+ {id:'mira',gen:'2代目 LA350S（2017年〜）',mk:'ダイハツ',model:'ミライース',gr:'X SAⅢ',cat:'軽',sub:'FF・CVT',yr:'2024年',kg:670,lay:'FF',dr:.57,tire:'155/65R14',cda:.72,eng:'kfna',gb:'dcvt',ty:'ec204',body:'kei',Lm:3395,Hm:1500,wb:2455,c1:'#d9c27a',c2:'#7f6b2e'},
+ {id:'rocky',gen:'A200系（2019年〜）',mk:'ダイハツ',model:'ロッキー',gr:'X HEV',cat:'SUV',sub:'FF・シリーズハイブリッド',yr:'2024年',kg:1060,lay:'FF',dr:.57,tire:'195/65R16',cda:.8,eng:'raizehv',gb:'eunit',gbAlt:'raizecvt',ty:'ec204',body:'suv',Lm:3995,Hm:1620,wb:2525,c1:'#3e6a8a',c2:'#1a3245'},
+ {id:'thor',gen:'M900S（2016年〜）',mk:'ダイハツ',model:'トール',gr:'カスタムG ターボ',cat:'コンパクト',sub:'FF・CVT',yr:'2025年',kg:1110,lay:'FF',dr:.57,tire:'175/55R15',cda:.85,eng:'1krvet',gb:'roomyt',ty:'ec204',body:'kei',Lm:3705,Hm:1735,wb:2490,c1:'#b9bec3',c2:'#5c6268'},
+ {id:'gt3',gen:'992.2（2024年〜）',mk:'ポルシェ',model:'911',gr:'GT3（PDK）',cat:'スポーツ',sub:'RR・7速PDK',yr:'2025年',kg:1490,lay:'RR',dr:.66,tire:'315/30ZR21（後輪）',cda:.66,eng:'p992gt3',gb:'gt3pdk',ty:'re71rs',body:'fast',Lm:4570,Hm:1280,wb:2457,c1:'#e2e4e6',c2:'#8e949a',wing:1},
+ {id:'taycan',gen:'J1（2019年〜）',mk:'ポルシェ',model:'タイカン',gr:'4S',cat:'セダン',sub:'4WD・電気自動車',yr:'2024年',kg:2140,lay:'4WD',dr:.95,tire:'305/30ZR21（後輪）',cda:.53,eng:'taycan4s',gb:'eunit',gbAlt:'pdk8',ty:'ps4s',body:'fast',Lm:4963,Hm:1379,wb:2900,c1:'#3f6f8f',c2:'#1b3446'},
+ {id:'f296',gen:'296（2021年〜）',mk:'フェラーリ',model:'296',gr:'GTB',cat:'スポーツ',sub:'MR・8速DCT・PHEV',yr:'2023年',kg:1470,lay:'MR',dr:.6,tire:'305/35ZR20（後輪、重量は乾燥重量）',cda:.62,eng:'f163',gb:'f8dct',ty:'ps4s',body:'coupe',Lm:4565,Hm:1187,wb:2600,c1:'#d4141c',c2:'#7a080d'},
+ {id:'f12c',gen:'12チリンドリ（2024年〜）',mk:'フェラーリ',model:'12チリンドリ',gr:'ベルリネッタ',cat:'スポーツ',sub:'FR・8速DCT',yr:'2025年',kg:1770,lay:'FR',dr:.52,tire:'315/35ZR21（後輪）',cda:.65,eng:'f140hd',gb:'f8dct',ty:'ps5',body:'coupe',Lm:4733,Hm:1292,wb:2700,c1:'#e7c21a',c2:'#8a700a'},
+ {id:'revuelto',gen:'レヴエルト（2023年〜）',mk:'ランボルギーニ',model:'レヴエルト',gr:'ベース',cat:'スポーツ',sub:'4WD・8速DCT・PHEV',yr:'2024年',kg:1772,lay:'4WD',mid:1,dr:.95,tire:'345/30ZR21（後輪）',cda:.66,eng:'l545',gb:'lb8dct',ty:'ps4s',body:'coupe',Lm:4947,Hm:1160,wb:2779,c1:'#6fbf3a',c2:'#2f5f14'},
+ {id:'sto',gen:'ウラカン（2014〜2024年）',mk:'ランボルギーニ',model:'ウラカン',gr:'STO',cat:'スポーツ',sub:'MR・7速DCT',yr:'2021年',kg:1339,lay:'MR',dr:.6,tire:'305/30R20（後輪、重量は乾燥重量）',cda:.72,eng:'v10sto',gb:'lb7dct',ty:'re71rs',body:'coupe',Lm:4547,Hm:1220,wb:2620,c1:'#2f8fd6',c2:'#124a73',wing:1},
+ {id:'urus',gen:'ウルス（2018年〜）',mk:'ランボルギーニ',model:'ウルス',gr:'SE',cat:'SUV',sub:'4WD・8AT・PHEV',yr:'2025年',kg:2610,lay:'4WD',dr:.95,tire:'325/35ZR22（後輪）',cda:.95,eng:'urusse',gb:'zf8at',ty:'ps5',body:'suv',Lm:5123,Hm:1638,wb:3003,c1:'#f0b000',c2:'#8a6400'},
+ {id:'vantage',gen:'4代目（2024年〜）',mk:'アストンマーティン',model:'ヴァンテージ',gr:'クーペ',cat:'スポーツ',sub:'FR・8AT',yr:'2024年',kg:1745,lay:'FR',dr:.55,tire:'305/30ZR21（後輪、扁平率は資料に無く概算）',cda:.68,eng:'m177am',gb:'zf8at',ty:'ps5',body:'coupe',Lm:4495,Hm:1275,wb:2705,c1:'#3b6b4a',c2:'#18301f'},
+ {id:'m3',gen:'G80（2021年〜）',mk:'BMW',model:'M3',gr:'セダン コンペティション M xDrive',cat:'セダン',sub:'4WD・8AT',yr:'2025年',kg:1800,lay:'4WD',dr:.95,tire:'285/30R20（後輪）',cda:.68,eng:'s58c',gb:'zf8at',ty:'ps4s',body:'sedan',Lm:4805,Hm:1435,wb:2855,c1:'#2c5aa8',c2:'#13294f'},
+ {id:'m2',gen:'G87（2023年〜）',mk:'BMW',model:'M2',gr:'ベース（8AT）',cat:'スポーツ',sub:'FR・8AT',yr:'2025年',kg:1730,lay:'FR',dr:.6,tire:'285/30R20（後輪）',cda:.7,eng:'s58m2',gb:'zf8at',ty:'ps4s',body:'coupe',Lm:4580,Hm:1410,wb:2745,c1:'#1f8fd0',c2:'#0d4466'},
+ {id:'g63',gen:'W465（2024年〜）',mk:'メルセデスAMG',model:'G63',gr:'ローンチエディション',cat:'オフロード',sub:'4WD・9AT',yr:'2024年',kg:2570,lay:'4WD',dr:.95,tire:'285/45R21',cda:1.55,eng:'m177g',gb:'amg9at',ty:'ps5',body:'suv',Lm:4690,Hm:1985,wb:2890,c1:'#5a5e65',c2:'#26292d'},
+ {id:'z06',gen:'C8（2020年〜）',mk:'シボレー',model:'コルベット',gr:'Z06',cat:'スポーツ',sub:'MR・8速DCT',yr:'2024年',kg:1720,lay:'MR',dr:.62,tire:'345/25ZR21（後輪）',cda:.68,eng:'lt6',gb:'c8dct',ty:'re71rs',body:'coupe',Lm:4685,Hm:1225,wb:2725,c1:'#d9d22a',c2:'#7a750a',wing:1},
+ {id:'mustang',gen:'S550（2015〜2023年）',mk:'フォード',model:'マスタング',gr:'GT プレミアム ファストバック（6MT）',cat:'スポーツ',sub:'FR・6MT',yr:'2016年',kg:1740,lay:'FR',dr:.55,tire:'275/40ZR19（後輪）',cda:.75,eng:'coyote',gb:'mt82',ty:'ps4s',body:'coupe',Lm:4790,Hm:1380,wb:2720,c1:'#1d4f9a',c2:'#0c2550'},
+ {id:'wrangler',gen:'JL（2018年〜）',mk:'ジープ',model:'ラングラー アンリミテッド',gr:'ルビコン',cat:'オフロード',sub:'4WD・8AT',yr:'2024年',kg:2110,lay:'4WD',dr:.95,tire:'LT255/75R17',cda:1.7,eng:'gme',gb:'zf8at',ty:'ec204',body:'suv',Lm:4870,Hm:1855,wb:3010,c1:'#c9561e',c2:'#6a2a0b'},
+ {id:'a45',gen:'W177（2019年〜）',mk:'メルセデスAMG',model:'A45 S',gr:'4MATIC+',cat:'ハッチバック',sub:'4WD・8速DCT',yr:'2022年',kg:1670,lay:'4WD',dr:.95,tire:'245/35ZR19',cda:.68,eng:'m139',gb:'amg8dct',ty:'ps4s',body:'hatch',Lm:4445,Hm:1410,wb:2730,c1:'#c7cbd0',c2:'#666c73'},
+ {id:'c200',gen:'W206（2021年〜）',mk:'メルセデス・ベンツ',model:'Cクラス ステーションワゴン',gr:'C200 4MATIC アバンギャルド',cat:'ステーションワゴン',sub:'4WD・9AT',yr:'2022年',kg:1690,lay:'4WD',dr:.95,tire:'245/40R18（後輪）',cda:.62,eng:'m254',gb:'mb9g',ty:'ps5',body:'hatch',Lm:4720,Hm:1440,wb:2840,c1:'#6d7782',c2:'#30363d'},
+ {id:'modely',gen:'2代目相当（2025年〜）',mk:'テスラ',model:'モデルY',gr:'プレミアム ロングレンジAWD',cat:'SUV',sub:'4WD・電気自動車',yr:'2025年',kg:1990,lay:'4WD',dr:.95,tire:'255/45R19',cda:.6,eng:'tmy',gb:'eunit',gbAlt:'zf8at',ty:'ps5',body:'suv',Lm:4800,Hm:1625,wb:2890,c1:'#e9eaeb',c2:'#9aa0a6'},
+ {id:'ioniq5n',gen:'アイオニック5（2022年〜）',mk:'ヒョンデ',model:'アイオニック5',gr:'N',cat:'SUV',sub:'4WD・電気自動車',yr:'2024年',kg:2210,lay:'4WD',dr:.95,tire:'275/35ZR21',cda:.75,eng:'i5n',gb:'eunit',gbAlt:'zf8at',ty:'ps4s',body:'hatch',Lm:4715,Hm:1625,wb:3000,c1:'#5d8fb8',c2:'#294660'},
+ {id:'golfr',gen:'8代目（2020年〜）',mk:'フォルクスワーゲン',model:'ゴルフ',gr:'R',cat:'ハッチバック',sub:'4WD・7速DSG',yr:'2025年',kg:1510,lay:'4WD',dr:.95,tire:'225/40R18',cda:.66,eng:'ea888r',gb:'dsg7',ty:'ps4s',body:'hatch',Lm:4295,Hm:1460,wb:2620,c1:'#2c58a0',c2:'#13284d'},
+ {id:'rs3',gen:'8Y（2021年〜）',mk:'アウディ',model:'RS 3 スポーツバック',gr:'ベース',cat:'ハッチバック',sub:'4WD・7速DCT',yr:'2025年',kg:1610,lay:'4WD',dr:.95,tire:'265/30ZR19（前輪、後輪は245/35ZR19）',cda:.68,eng:'dnwa',gb:'dsg7',ty:'ps4s',body:'hatch',Lm:4380,Hm:1435,wb:2630,c1:'#4f8a4a',c2:'#22401f'},
+ {id:'seal',gen:'シール（2024年〜）',mk:'BYD',model:'シール',gr:'AWD',cat:'セダン',sub:'4WD・電気自動車',yr:'2024年',kg:2230,lay:'4WD',dr:.95,tire:'235/45R19',cda:.5,eng:'sealawd',gb:'eunit',gbAlt:'zf8at',ty:'ec204',body:'fast',Lm:4800,Hm:1460,wb:2920,c1:'#9aa7b3',c2:'#46515b'},
+ {id:'escalade',gen:'5代目（2020年〜）',mk:'キャデラック',model:'エスカレード',gr:'プラチナム',cat:'SUV',sub:'4WD・10AT',yr:'2025年',kg:2780,lay:'4WD',dr:.95,tire:'285/40R24',cda:1.55,eng:'l87',gb:'gm10at',ty:'ps5',body:'suv',Lm:5400,Hm:1930,wb:3060,c1:'#3a3f46',c2:'#16181b'},
+ {id:'r34',gen:'R34（1998〜2002年）',mk:'日産',model:'スカイライン',gr:'GT-R Vスペック（BNR34）',cat:'スポーツ',sub:'4WD・6MT',yr:'1999年',kg:1560,lay:'4WD',dr:.95,tire:'245/40ZR18',cda:.68,eng:'rb26',gb:'r34mt',ty:'ad09',body:'coupe',Lm:4600,Hm:1360,wb:2665,c1:'#3d63a8',c2:'#1a2f55',wing:1},
+ {id:'rx7',gen:'FD3S（1991〜2002年）',mk:'マツダ',model:'RX-7',gr:'タイプRS',cat:'スポーツ',sub:'FR・5MT',yr:'2000年',kg:1280,lay:'FR',dr:.6,tire:'255/40ZR17（後輪）',cda:.6,eng:'13b',gb:'fdmt',ty:'ad09',body:'coupe',Lm:4285,Hm:1230,wb:2425,c1:'#e9c21a',c2:'#8a700a',wing:1},
+ {id:'s15',gen:'S15（1999〜2002年）',mk:'日産',model:'シルビア',gr:'スペックR（6MT）',cat:'スポーツ',sub:'FR・6MT',yr:'1999年',kg:1240,lay:'FR',dr:.6,tire:'205/55R16',cda:.64,eng:'sr20',gb:'s15mt',ty:'ad09',body:'coupe',Lm:4445,Hm:1285,wb:2525,c1:'#d9dde0',c2:'#7f878d'},
+ {id:'evo10',gen:'CZ4A（2007〜2015年）',mk:'三菱',model:'ランサーエボリューション',gr:'X GSR（5MT）',cat:'セダン',sub:'4WD・5MT',yr:'2012年',kg:1530,lay:'4WD',dr:.95,tire:'245/40R18',cda:.72,eng:'4b11',gb:'evo10mt',ty:'ad09',body:'sedan',Lm:4495,Hm:1480,wb:2650,c1:'#c41e2a',c2:'#650c13',wing:1},
+ {id:'evo6',gen:'CP9A（1998〜2001年）',mk:'三菱',model:'ランサーエボリューション',gr:'VI トミー・マキネンエディション',cat:'セダン',sub:'4WD・5MT',yr:'2000年',kg:1360,lay:'4WD',dr:.95,tire:'225/45ZR17',cda:.7,eng:'4g63',gb:'evo6mt',ty:'ad09',body:'sedan',Lm:4350,Hm:1405,wb:2510,c1:'#d9dde0',c2:'#c41e2a',wing:1},
+ {id:'wrxsti',gen:'VAB（2014〜2019年）',mk:'スバル',model:'WRX STI',gr:'ベース（6MT）',cat:'セダン',sub:'4WD・6MT',yr:'2016年',kg:1480,lay:'4WD',dr:.95,tire:'245/40R18',cda:.72,eng:'ej20',gb:'stimt',ty:'ad09',body:'sedan',Lm:4595,Hm:1475,wb:2650,c1:'#1f4fa0',c2:'#0d2550',wing:1},
+ {id:'nsx1',gen:'NA1（1990〜2005年）',mk:'ホンダ',model:'NSX',gr:'ベース（5MT）',cat:'スポーツ',sub:'MR・5MT',yr:'1990年',kg:1350,lay:'MR',dr:.58,tire:'225/50ZR16（後輪）',cda:.6,eng:'c30a',gb:'nsxmt',ty:'ad09',body:'coupe',Lm:4430,Hm:1170,wb:2530,c1:'#c41e2a',c2:'#650c13'},
+ {id:'jza80',gen:'JZA80（1993〜2002年）',mk:'トヨタ',model:'スープラ',gr:'RZ（6MT）',cat:'スポーツ',sub:'FR・6MT',yr:'1996年',kg:1510,lay:'FR',dr:.55,tire:'255/40ZR17（後輪）',cda:.66,eng:'2jz',gb:'jza80mt',ty:'ad09',body:'coupe',Lm:4520,Hm:1275,wb:2550,c1:'#e8622a',c2:'#80300f',wing:1},
+ {id:'passo1',gen:'初代 KGC10（2004〜2010年）',mk:'トヨタ',model:'パッソ',gr:'X',cat:'コンパクト',sub:'FF・4AT',yr:'2005年',kg:900,lay:'FF',dr:.57,tire:'155/80R13',cda:.66,eng:'krfe05',gb:'old4at',ty:'ec204',body:'shatch',Lm:3595,Hm:1535,wb:2440,c1:'#e6a8b8',c2:'#8a5060'},
+ {id:'porte1',gen:'初代 NNP10（2004〜2012年）',mk:'トヨタ',model:'ポルテ',gr:'130i',cat:'コンパクト',sub:'FF・4AT',yr:'2004年',kg:1090,lay:'FF',dr:.57,tire:'175/70R14',cda:.8,eng:'2nzfe',gb:'old4at',ty:'ec204',body:'kei',Lm:3990,Hm:1720,wb:2600,c1:'#8fb3c8',c2:'#45606f'},
+ {id:'estima3',gen:'3代目 ACR50（2006〜2019年）',mk:'トヨタ',model:'エスティマ',gr:'アエラス',cat:'ミニバン',sub:'FF・CVT',yr:'2006年',kg:1740,lay:'FF',dr:.57,tire:'215/55R17',cda:.9,eng:'2azfe',gb:'oldcvt',ty:'ec204',body:'kei',Lm:4795,Hm:1730,wb:2950,c1:'#e9ecef',c2:'#a1a6ab'},
+ {id:'voxy60',gen:'初代 AZR60（2001〜2007年）',mk:'トヨタ',model:'ヴォクシー',gr:'Z',cat:'ミニバン',sub:'FF・4AT',yr:'2001年',kg:1480,lay:'FF',dr:.57,tire:'195/65R15',cda:.95,eng:'1azfse',gb:'old4at',ty:'ec204',body:'kei',Lm:4625,Hm:1850,wb:2825,c1:'#c9cdd1',c2:'#6d7378'},
+ {id:'voxy70',gen:'2代目 ZRR70（2007〜2014年）',mk:'トヨタ',model:'ヴォクシー',gr:'ZS',cat:'ミニバン',sub:'FF・CVT',yr:'2007年',kg:1590,lay:'FF',dr:.57,tire:'205/60R16',cda:.95,eng:'3zr70',gb:'oldcvt',ty:'ec204',body:'kei',Lm:4640,Hm:1850,wb:2825,c1:'#2f3236',c2:'#5a5e65'},
+ {id:'voxy80',gen:'3代目 ZRR80（2014〜2022年）',mk:'トヨタ',model:'ヴォクシー',gr:'ZS 煌',cat:'ミニバン',sub:'FF・CVT',yr:'2014年',kg:1600,lay:'FF',dr:.57,tire:'205/60R16',cda:.95,eng:'3zr80',gb:'oldcvt',ty:'ec204',body:'kei',Lm:4710,Hm:1825,wb:2850,c1:'#e9ecef',c2:'#a1a6ab'},
+ {id:'r33',gen:'R33（1993〜1998年）',mk:'日産',model:'スカイライン',gr:'GT-R Vスペック（BCNR33）',cat:'スポーツ',sub:'4WD・5MT',yr:'1996年',kg:1540,lay:'4WD',dr:.95,tire:'245/45ZR17',cda:.7,eng:'rb26r33',gb:'r33mt',ty:'ad09',body:'coupe',Lm:4675,Hm:1360,wb:2720,c1:'#5a2f7a',c2:'#2a1438',wing:1},
+ {id:'v35',gen:'V35（2001〜2006年）',mk:'日産',model:'スカイライン',gr:'350GT（6MT）',cat:'セダン',sub:'FR・6MT',yr:'2003年',kg:1490,lay:'FR',dr:.55,tire:'215/55R17',cda:.65,eng:'vq35de',gb:'v35mt',ty:'ps5',body:'sedan',Lm:4675,Hm:1470,wb:2850,c1:'#8a929a',c2:'#3d4349'},
+ {id:'dc5',gen:'DC5（2001〜2006年）',mk:'ホンダ',model:'インテグラ',gr:'タイプR',cat:'スポーツ',sub:'FF・6MT',yr:'2001年',kg:1180,lay:'FF',dr:.6,tire:'215/45ZR17',cda:.64,eng:'k20dc5',gb:'dc5mt',ty:'ad09',body:'coupe',Lm:4385,Hm:1385,wb:2570,c1:'#f2f3f4',c2:'#9aa0a6',wing:1},
+ {id:'fd2',gen:'FD2（2007〜2010年）',mk:'ホンダ',model:'シビック',gr:'タイプR（FD2）',cat:'セダン',sub:'FF・6MT',yr:'2007年',kg:1270,lay:'FF',dr:.6,tire:'225/40R18',cda:.66,eng:'k20fd2',gb:'fd2mt',ty:'ad09',body:'sedan',Lm:4540,Hm:1430,wb:2700,c1:'#f2f3f4',c2:'#c41e2a',wing:1},
+ {id:'beat',gen:'PP1（1991〜1996年）',mk:'ホンダ',model:'ビート',gr:'ベース',cat:'軽',sub:'MR・5MT',yr:'1991年',kg:760,lay:'MR',dr:.6,tire:'165/60R14（後輪）',cda:.62,eng:'e07a',gb:'beatmt',ty:'ec204',body:'roadster',Lm:3295,Hm:1175,wb:2280,c1:'#e8d21a',c2:'#8a7a0a'},
+ {id:'celica7',gen:'7代目 ZZT231（1999〜2006年）',mk:'トヨタ',model:'セリカ',gr:'TRD スポーツM（6MT）',cat:'スポーツ',sub:'FF・6MT',yr:'2000年',kg:1140,lay:'FF',dr:.6,tire:'205/50R16',cda:.64,eng:'2zzge',gb:'celicamt',ty:'ad09',body:'coupe',Lm:4335,Hm:1305,wb:2600,c1:'#2f6fc4',c2:'#143766'},
+ {id:'mr2',gen:'SW20（1989〜1999年）',mk:'トヨタ',model:'MR2',gr:'GT（5MT）',cat:'スポーツ',sub:'MR・5MT',yr:'1992年',kg:1290,lay:'MR',dr:.58,tire:'225/50R15（後輪）',cda:.64,eng:'3sgte',gb:'mr2mt',ty:'ad09',body:'coupe',Lm:4170,Hm:1235,wb:2400,c1:'#c41e2a',c2:'#650c13'},
+ {id:'alph1',gen:'初代 MNH10（2002〜2008年）',mk:'トヨタ',model:'アルファード',gr:'MZ（V6）',cat:'ミニバン',sub:'FF・4AT',yr:'2003年',kg:1850,lay:'FF',dr:.57,tire:'205/65R16',cda:1.0,eng:'1mzfe',gb:'old4at',ty:'ec204',body:'kei',Lm:4800,Hm:1935,wb:2900,c1:'#e9ecef',c2:'#a1a6ab'},
+ {id:'mcl750',gen:'750S（2023年〜）',mk:'マクラーレン',model:'750S',gr:'クーペ',cat:'スポーツ',sub:'MR・7速DCT',yr:'2023年',kg:1389,lay:'MR',dr:.6,tire:'305/30ZR20（後輪、重量はDIN）',cda:.62,eng:'m840t',gb:'mcl7',ty:'ps4s',body:'coupe',Lm:4569,Hm:1196,wb:2670,c1:'#f07a1a',c2:'#8a3e08'},
+ {id:'gt4rs',gen:'982（2016〜2025年）',mk:'ポルシェ',model:'718ケイマン',gr:'GT4 RS',cat:'スポーツ',sub:'MR・7速PDK',yr:'2022年',kg:1415,lay:'MR',dr:.6,tire:'295/30ZR20（後輪）',cda:.66,eng:'gt4rs',gb:'gt3pdk',ty:'re71rs',body:'coupe',Lm:4456,Hm:1267,wb:2482,c1:'#9fb0c0',c2:'#4a5866',wing:1},
+ {id:'320d',gen:'G20/G21（2019年〜）',mk:'BMW',model:'3シリーズ ツーリング',gr:'320d xDrive Mスポーツ',cat:'ステーションワゴン',sub:'4WD・8AT・ディーゼル',yr:'2022年',kg:1750,lay:'4WD',dr:.95,tire:'255/40R18（後輪）',cda:.62,eng:'b47',gb:'zf8at',ty:'ps5',body:'hatch',Lm:4715,Hm:1465,wb:2850,c1:'#2e3f5a',c2:'#121a26'},
+ {id:'gt53',gen:'X290（2018〜2024年）',mk:'メルセデスAMG',model:'GT 4ドアクーペ',gr:'GT53 4MATIC+ ファイナルエディション',cat:'セダン',sub:'4WD・9AT',yr:'2024年',kg:2100,lay:'4WD',dr:.95,tire:'315/30ZR21（後輪）',cda:.68,eng:'m256',gb:'amg9at',ty:'ps4s',body:'fast',Lm:5050,Hm:1440,wb:2950,c1:'#5a5e65',c2:'#26292d'},
+ {id:'jcwe',gen:'J01（2024年〜）',mk:'ミニ',model:'ジョンクーパーワークス',gr:'E',cat:'コンパクト',sub:'FF・電気自動車',yr:'2025年',kg:1660,lay:'FF',dr:.6,tire:'225/40R18',cda:.66,eng:'jcwe',gb:'eunit',gbAlt:'dsg7',ty:'ps4s',body:'shatch',Lm:3860,Hm:1460,wb:2525,c1:'#c41e2a',c2:'#650c13'},
+ {id:'fiat500',gen:'3代目（2007年〜）',mk:'フィアット',model:'500',gr:'トリノ ハイブリッド（6MT）',cat:'コンパクト',sub:'FF・6MT',yr:'2026年',kg:1090,lay:'FF',dr:.6,tire:'195/55R16',cda:.66,eng:'fire1',gb:'fiat6mt',ty:'ec204',body:'shatch',Lm:3620,Hm:1510,wb:2320,c1:'#d9e8e0',c2:'#7c958a'},
+ {id:'xc60',gen:'2代目（2017年〜）',mk:'ボルボ',model:'XC60',gr:'ウルトラ B5 AWD',cat:'SUV',sub:'4WD・8AT',yr:'2025年',kg:1930,lay:'4WD',dr:.95,tire:'235/55R19',cda:.85,eng:'b420',gb:'zf8at',ty:'ps5',body:'suv',Lm:4710,Hm:1660,wb:2865,c1:'#3b4a5a',c2:'#192028'},
+ {id:'prius2',gen:'2代目 NHW20（2003〜2009年）',mk:'トヨタ',model:'プリウス',gr:'S ツーリングセレクション',cat:'ハッチバック',sub:'FF・ハイブリッド',yr:'2003年',kg:1270,lay:'FF',dr:.57,tire:'195/55R16',cda:.58,eng:'nhw20hv',gb:'eunit',gbAlt:'old4at',ty:'ec204',body:'hatch',Lm:4445,Hm:1490,wb:2700,c1:'#b9c4cc',c2:'#5d6870'},
+ {id:'prius3',gen:'3代目 ZVW30（2009〜2015年）',mk:'トヨタ',model:'プリウス',gr:'S',cat:'ハッチバック',sub:'FF・ハイブリッド',yr:'2009年',kg:1350,lay:'FF',dr:.57,tire:'195/65R15',cda:.58,eng:'zvw30hv',gb:'eunit',gbAlt:'oldcvt',ty:'ec204',body:'hatch',Lm:4460,Hm:1490,wb:2700,c1:'#e9ecef',c2:'#a1a6ab'},
+ {id:'lc80',gen:'80系（1989〜1998年）',mk:'トヨタ',model:'ランドクルーザー',gr:'80 バン VXリミテッド（ディーゼル）',cat:'オフロード',sub:'4WD・4AT・ディーゼル',yr:'1996年',kg:2270,lay:'4WD',dr:.95,tire:'275/70R16',cda:1.5,eng:'1hdt',gb:'lc80at',ty:'ec204',body:'suv',Lm:5120,Hm:1860,wb:2850,c1:'#d9d2bc',c2:'#7c745c'},
+ {id:'pajero3',gen:'3代目 V75W（1999〜2006年）',mk:'三菱',model:'パジェロ',gr:'ロング スーパーエクシード',cat:'オフロード',sub:'4WD・5AT',yr:'2004年',kg:2140,lay:'4WD',dr:.95,tire:'265/70R16',cda:1.4,eng:'6g74',gb:'pajeroat',ty:'ec204',body:'suv',Lm:4770,Hm:1855,wb:2780,c1:'#3a5a3a',c2:'#1a2a1a'},
+ {id:'corolla9',gen:'9代目 E120（2000〜2006年）',mk:'トヨタ',model:'カローラ',gr:'ラグゼール（1.8L）',cat:'セダン',sub:'FF・4AT',yr:'2000年',kg:1080,lay:'FF',dr:.57,tire:'185/70R14',cda:.62,eng:'1zzfe',gb:'old4at',ty:'ec204',body:'sedan',Lm:4365,Hm:1470,wb:2600,c1:'#c9cdd1',c2:'#6d7378'},
+ {id:'gc8',gen:'GC8（1992〜2000年）',mk:'スバル',model:'インプレッサ',gr:'WRX STI バージョンVI',cat:'セダン',sub:'4WD・5MT',yr:'1999年',kg:1270,lay:'4WD',dr:.95,tire:'205/50R16',cda:.68,eng:'ej20gc8',gb:'gc8mt',ty:'ad09',body:'sedan',Lm:4350,Hm:1405,wb:2520,c1:'#1f4fa0',c2:'#0d2550',wing:1},
+ {id:'eg6',gen:'5代目 EG（1991〜1995年）',mk:'ホンダ',model:'シビック',gr:'SiR・II（EG6）',cat:'ハッチバック',sub:'FF・5MT',yr:'1991年',kg:1050,lay:'FF',dr:.6,tire:'195/55R15',cda:.62,eng:'b16a',gb:'eg6mt',ty:'ad09',body:'shatch',Lm:4070,Hm:1350,wb:2570,c1:'#c41e2a',c2:'#650c13'},
+ {id:'cayenne',gen:'3代目 E3（2017年〜）',mk:'ポルシェ',model:'カイエン クーペ',gr:'ターボ E-ハイブリッド',cat:'SUV',sub:'4WD・8AT・PHEV',yr:'2024年',kg:2595,lay:'4WD',dr:.95,tire:'315/40ZR21（後輪、重量はDIN）',cda:.9,eng:'cayte',gb:'tip8',ty:'ps5',body:'suv',Lm:4930,Hm:1657,wb:2895,c1:'#4a5a6a',c2:'#1f2830'},
+ {id:'s580',gen:'W223（2021年〜）',mk:'メルセデス・ベンツ',model:'Sクラス',gr:'S580 4MATIC ロング',cat:'セダン',sub:'4WD・9AT',yr:'2023年',kg:2310,lay:'4WD',dr:.95,tire:'285/35R20（後輪）',cda:.65,eng:'m176',gb:'mb9g',ty:'ps5',body:'sedan',Lm:5320,Hm:1505,wb:3215,c1:'#2a2d31',c2:'#111315'},
+ {id:'r8',gen:'2代目（2015〜2024年）',mk:'アウディ',model:'R8 クーペ',gr:'V10 パフォーマンス 5.2 FSI クワトロ',cat:'スポーツ',sub:'4WD・7速DCT',yr:'2022年',kg:1670,lay:'4WD',mid:1,dr:.95,tire:'305/30ZR20（後輪）',cda:.66,eng:'v10r8',gb:'lb7dct',ty:'ps4s',body:'coupe',Lm:4430,Hm:1240,wb:2650,c1:'#c9ced3',c2:'#5d646b'},
+ {id:'model3',gen:'2代目相当（2023年〜）',mk:'テスラ',model:'モデル3',gr:'RWD',cat:'セダン',sub:'後輪駆動・電気自動車',yr:'2025年',kg:1780,lay:'RR',dr:.52,tire:'235/45R18',cda:.48,eng:'tm3',gb:'eunit',gbAlt:'zf8at',ty:'ec204',body:'fast',Lm:4720,Hm:1440,wb:2875,c1:'#c41e2a',c2:'#650c13'},
+ {id:'megane',gen:'4代目（2017〜2023年）',mk:'ルノー',model:'メガーヌ R.S.',gr:'トロフィー EDC',cat:'ハッチバック',sub:'FF・6速DCT',yr:'2020年',kg:1470,lay:'FF',dr:.6,tire:'245/35R19',cda:.66,eng:'m5p',gb:'edc6',ty:'ps4s',body:'hatch',Lm:4410,Hm:1435,wb:2670,c1:'#f0b000',c2:'#8a6400'},
+ {id:'m5',gen:'G90（2024年〜）',mk:'BMW',model:'M5',gr:'セダン（PHEV）',cat:'セダン',sub:'4WD・8AT・PHEV',yr:'2025年',kg:2400,lay:'4WD',dr:.95,tire:'295/35ZR21（後輪）',cda:.7,eng:'s68m5',gb:'zf8at',ty:'ps4s',body:'sedan',Lm:5095,Hm:1510,wb:3005,c1:'#3d6b4f',c2:'#1a3022'},
+ {id:'evo4',gen:'CN9A（1996〜1997年）',mk:'三菱',model:'ランサーエボリューション',gr:'IV GSR',cat:'セダン',sub:'4WD・5MT',yr:'1996年',kg:1350,lay:'4WD',dr:.95,tire:'205/50R16',cda:.7,eng:'4g63e4',gb:'evo6mt',ty:'ad09',body:'sedan',Lm:4330,Hm:1415,wb:2510,c1:'#e9ecef',c2:'#a1a6ab',wing:1},
+ {id:'z33',gen:'Z33（2002〜2008年）',mk:'日産',model:'フェアレディZ',gr:'バージョンT（6MT）',cat:'スポーツ',sub:'FR・6MT',yr:'2002年',kg:1440,lay:'FR',dr:.55,tire:'235/50R17（後輪）',cda:.66,eng:'vq35z33',gb:'v35mt',ty:'ps5',body:'coupe',Lm:4310,Hm:1315,wb:2650,c1:'#e8622a',c2:'#80300f'},
+ {id:'rx8',gen:'SE3P（2003〜2012年）',mk:'マツダ',model:'RX-8',gr:'タイプS（6MT）',cat:'スポーツ',sub:'FR・6MT',yr:'2004年',kg:1310,lay:'FR',dr:.55,tire:'225/45R18',cda:.64,eng:'13bmsp',gb:'rx8mt',ty:'ps5',body:'sedan',Lm:4435,Hm:1340,wb:2700,c1:'#2f4f8f',c2:'#142447'},
+ {id:'estima1',gen:'初代 TCR10（1990〜2000年）',mk:'トヨタ',model:'エスティマ',gr:'V（スーパーチャージャー）',cat:'ミニバン',sub:'ミッドシップ後輪駆動・4AT',yr:'1996年',kg:1700,lay:'MR',dr:.55,tire:'215/65R15',cda:.9,eng:'2tzfze',gb:'old4at',ty:'ec204',body:'kei',Lm:4750,Hm:1780,wb:2860,c1:'#2f5a8a',c2:'#142a44'},
+ {id:'crownsd',gen:'16代目 セダン（2023年〜）',mk:'トヨタ',model:'クラウン セダン',gr:'Z（ハイブリッド）',cat:'セダン',sub:'FR・ハイブリッド',yr:'2024年',kg:2020,lay:'FR',dr:.52,tire:'245/45ZR20',cda:.66,eng:'crownhv',gb:'eunit',gbAlt:'rcf8',ty:'ps5',body:'sedan',Lm:5030,Hm:1475,wb:3000,c1:'#2a2d31',c2:'#111315'},
+ {id:'lc70',gen:'70系（2023年〜）',mk:'トヨタ',model:'ランドクルーザー70',gr:'AX',cat:'オフロード',sub:'4WD・6AT・ディーゼル',yr:'2023年',kg:2300,lay:'4WD',dr:.95,tire:'265/70R16',cda:1.6,eng:'1gdftv',gb:'lc70at',ty:'ec204',body:'suv',Lm:4890,Hm:1920,wb:2730,c1:'#c9b98f',c2:'#6f6343'},
+ {id:'lc500c',gen:'LC（2017年〜）',mk:'レクサス',model:'LC',gr:'LC500 コンバーチブル',cat:'スポーツ',sub:'FR・10AT',yr:'2025年',kg:2050,lay:'FR',dr:.52,tire:'275/35R21（後輪）',cda:.7,eng:'2urgse',gb:'lc500at',ty:'ps5',body:'roadster',Lm:4770,Hm:1350,wb:2870,c1:'#d0a35a',c2:'#6e5226'},
+ {id:'prelude',gen:'6代目（2025年〜）',mk:'ホンダ',model:'プレリュード',gr:'ベース',cat:'スポーツ',sub:'FF・e:HEV',yr:'2025年',kg:1460,lay:'FF',dr:.6,tire:'235/40R19',cda:.62,eng:'lfcpre',gb:'eunit',gbAlt:'civicmt',ty:'ps5',body:'coupe',Lm:4520,Hm:1355,wb:2605,c1:'#e9ecef',c2:'#8f969c'},
+ {id:'crv',gen:'6代目（2025年〜）',mk:'ホンダ',model:'CR-V',gr:'e:HEV RS',cat:'SUV',sub:'FF・e:HEV',yr:'2025年',kg:1750,lay:'FF',dr:.57,tire:'235/55R19',cda:.85,eng:'lfccrv',gb:'eunit',gbAlt:'wrvcvt',ty:'ps5',body:'suv',Lm:4700,Hm:1680,wb:2700,c1:'#3a5a7a',c2:'#1a2a3a'},
+ {id:'forester6',gen:'6代目（2025年〜）',mk:'スバル',model:'フォレスター',gr:'Premium S:HEV EX',cat:'SUV',sub:'4WD・ハイブリッド',yr:'2025年',kg:1750,lay:'4WD',dr:.95,tire:'235/50R19',cda:.88,eng:'fb25hv',gb:'eunit',gbAlt:'cb18cvt',ty:'ps5',body:'suv',Lm:4655,Hm:1730,wb:2670,c1:'#6d7a6a',c2:'#323a30'},
+ {id:'amalfi',gen:'アマルフィ（2025年〜）',mk:'フェラーリ',model:'アマルフィ',gr:'クーペ',cat:'スポーツ',sub:'FR・8速DCT',yr:'2025年',kg:1470,lay:'FR',dr:.52,tire:'285/35ZR20（後輪、重量は乾燥重量）',cda:.64,eng:'f154am',gb:'f8dct',ty:'ps4s',body:'coupe',Lm:4660,Hm:1301,wb:2670,c1:'#6f8aa8',c2:'#2f3f52'},
+ {id:'ghost',gen:'2代目（2020年〜）',mk:'ロールス・ロイス',model:'ゴースト',gr:'エクステンデッド',cat:'セダン',sub:'4WD・8AT',yr:'2025年',kg:2545,lay:'4WD',dr:.95,tire:'285/30R22（後輪）',cda:.82,eng:'n74rr',gb:'zf8at',ty:'ps5',body:'sedan',Lm:5715,Hm:1571,wb:3465,c1:'#2a2d31',c2:'#d0d3d6'},
+ {id:'contgt',gen:'4代目（2024年〜）',mk:'ベントレー',model:'コンチネンタルGT',gr:'S（PHEV）',cat:'スポーツ',sub:'4WD・8速DCT・PHEV',yr:'2025年',kg:2460,lay:'4WD',dr:.95,tire:'315/30ZR22（後輪）',cda:.72,eng:'bentv8',gb:'zf8at',ty:'ps5',body:'coupe',Lm:4895,Hm:1397,wb:2851,c1:'#2f4a3a',c2:'#14201a'},
+ {id:'mc20',gen:'MC20（2020年〜）',mk:'マセラティ',model:'MC20 チェロ',gr:'プリマセリエ ローンチエディション',cat:'スポーツ',sub:'MR・8速DCT',yr:'2023年',kg:1750,lay:'MR',dr:.6,tire:'305/30ZR20（後輪）',cda:.64,eng:'nettuno',gb:'f8dct',ty:'ps4s',body:'roadster',Lm:4670,Hm:1215,wb:2700,c1:'#1f3f8a',c2:'#0d1d44'},
+ {id:'giulia',gen:'ジュリア（2016年〜）',mk:'アルファロメオ',model:'ジュリア',gr:'クアドリフォリオ エストレマ',cat:'セダン',sub:'FR・8AT',yr:'2024年',kg:1710,lay:'FR',dr:.55,tire:'285/30ZR19（後輪）',cda:.64,eng:'a690t',gb:'zf8at',ty:'ps4s',body:'sedan',Lm:4635,Hm:1435,wb:2820,c1:'#2f6a3a',c2:'#13301a'},
+ {id:'polo',gen:'6代目（2017年〜）',mk:'フォルクスワーゲン',model:'ポロ',gr:'GTI エディション25',cat:'コンパクト',sub:'FF・7速DSG',yr:'2024年',kg:1310,lay:'FF',dr:.6,tire:'215/40R18',cda:.64,eng:'ea888p',gb:'dsg7',ty:'ps4s',body:'shatch',Lm:4085,Hm:1430,wb:2550,c1:'#c41e2a',c2:'#650c13'},
+ {id:'p208',gen:'2代目（2019年〜）',mk:'プジョー',model:'208',gr:'GT ライン',cat:'コンパクト',sub:'FF・8AT',yr:'2021年',kg:1170,lay:'FF',dr:.6,tire:'205/45R17',cda:.64,eng:'eb2',gb:'p8at',ty:'ec204',body:'shatch',Lm:4095,Hm:1445,wb:2540,c1:'#e8c21a',c2:'#8a700a'},
+ {id:'i4m50',gen:'G26（2021年〜）',mk:'BMW',model:'i4',gr:'M50',cat:'セダン',sub:'4WD・電気自動車',yr:'2022年',kg:2240,lay:'4WD',dr:.95,tire:'255/40R19（後輪）',cda:.56,eng:'i4m',gb:'eunit',gbAlt:'zf8at',ty:'ps4s',body:'fast',Lm:4785,Hm:1455,wb:2855,c1:'#3a6fb0',c2:'#183455'},
+ {id:'celsior3',gen:'3代目 UCF30（2000〜2006年）',mk:'トヨタ',model:'セルシオ',gr:'A仕様',cat:'セダン',sub:'FR・6AT',yr:'2004年',kg:1800,lay:'FR',dr:.52,tire:'225/55R17',cda:.62,eng:'3uzfe',gb:'cel6at',ty:'ps5',body:'sedan',Lm:5015,Hm:1490,wb:2925,c1:'#2a2d31',c2:'#111315'},
+ {id:'cube3',gen:'3代目 Z12（2008〜2020年）',mk:'日産',model:'キューブ',gr:'15X',cat:'コンパクト',sub:'FF・CVT',yr:'2016年',kg:1200,lay:'FF',dr:.6,tire:'175/65R15',cda:.8,eng:'hr15de',gb:'nscvt',ty:'ec204',body:'kei',Lm:3890,Hm:1650,wb:2530,c1:'#c9a27a',c2:'#6f5236'},
+ {id:'march3',gen:'3代目 K12（2002〜2010年）',mk:'日産',model:'マーチ',gr:'12c',cat:'コンパクト',sub:'FF・4AT',yr:'2002年',kg:890,lay:'FF',dr:.6,tire:'165/70R14',cda:.66,eng:'cr12de',gb:'k4at',ty:'ec204',body:'shatch',Lm:3695,Hm:1525,wb:2430,c1:'#e6a8b8',c2:'#8a5060'},
+ {id:'wagonr3',gen:'3代目 MH21S（2003〜2008年）',mk:'スズキ',model:'ワゴンR',gr:'FS（4WD）',cat:'軽',sub:'4WD・4AT',yr:'2003年',kg:890,lay:'4WD',dr:.95,tire:'155/65R13',cda:.8,eng:'k6ana',gb:'k4at',ty:'ec204',body:'kei',Lm:3395,Hm:1655,wb:2360,c1:'#8fb3c8',c2:'#45606f'},
+ {id:'odyssey3',gen:'3代目 RB1（2003〜2008年）',mk:'ホンダ',model:'オデッセイ',gr:'アブソルート',cat:'ミニバン',sub:'FF・5AT',yr:'2005年',kg:1640,lay:'FF',dr:.57,tire:'215/55R17',cda:.8,eng:'k24ody',gb:'ody5at',ty:'ps5',body:'hatch',Lm:4765,Hm:1550,wb:2830,c1:'#2a2d31',c2:'#5a5e65'},
+{id:'s180sx',gen:'RPS13（1989〜1998年）',mk:'日産',model:'180SX',gr:'タイプII（5MT）',cat:'スポーツ',sub:'FR・5MT',yr:'1992年',kg:1190,lay:'FR',dr:.52,tire:'205/60R15',cda:.62,eng:'sr20d13',gb:'rps13mt',ty:'ad09',body:'coupe',Lm:4540,Hm:1290,wb:2475,c1:'#d8dbde',c2:'#868c92'},
+ {id:'gto',gen:'Z16A（1990〜2000年）',mk:'三菱',model:'GTO',gr:'ツインターボ スペシャルバージョン',cat:'スポーツ',sub:'4WD・5MT',yr:'1990年代',kg:1730,lay:'4WD',dr:.95,tire:'225/50R17',cda:.66,eng:'gto6',gb:'gtomt',ty:'ad09',body:'coupe',Lm:4565,Hm:1285,wb:2470,c1:'#b3202a',c2:'#5e0e13'},
+ {id:'copen1',gen:'初代 L880K（2002〜2012年）',mk:'ダイハツ',model:'コペン',gr:'アクティブトップ（4AT）',cat:'軽',sub:'FF・4AT',yr:'2004年',kg:840,lay:'FF',dr:.57,tire:'165/50R15',cda:.62,eng:'jbdet',gb:'k4at',ty:'ec204',body:'roadster',Lm:3395,Hm:1245,wb:2230,c1:'#e8c64a',c2:'#8a7220'},
+ {id:'mrs',gen:'ZZW30（1999〜2007年）',mk:'トヨタ',model:'MR-S',gr:'6速シーケンシャル',cat:'スポーツ',sub:'MR・6速SMT',yr:'2005年',kg:1020,lay:'MR',dr:.58,tire:'215/45R16（後輪）',cda:.62,eng:'1zzmrs',gb:'mrssmt',ty:'ad09',body:'roadster',Lm:3895,Hm:1235,wb:2450,c1:'#d2382c',c2:'#701a14'},
+ {id:'legb4',gen:'3代目 BE5（1998〜2003年）',mk:'スバル',model:'レガシィB4',gr:'RSK（5MT）',cat:'セダン',sub:'4WD・5MT',yr:'1998年',kg:1440,lay:'4WD',dr:.95,tire:'215/45ZR17',cda:.66,eng:'ej20be5',gb:'be5mt',ty:'ps4s',body:'sedan',Lm:4605,Hm:1410,wb:2650,c1:'#1f3a6b',c2:'#0d1a33'},
+ {id:'elg51',gen:'2代目 E51（2002〜2010年）',mk:'日産',model:'エルグランド',gr:'350ハイウェイスター',cat:'ミニバン',sub:'FR・5AT',yr:'2007年',kg:2020,lay:'FR',dr:.52,tire:'215/60R17',cda:1.0,eng:'vq35e51',gb:'e51at',ty:'ec204',body:'kei',Lm:4835,Hm:1910,wb:2950,c1:'#2a2d31',c2:'#5a5e65'},
+ {id:'altezza',gen:'SXE10（1998〜2005年）',mk:'トヨタ',model:'アルテッツァ',gr:'RS200 リミテッド（6MT）',cat:'セダン',sub:'FR・6MT',yr:'2002年',kg:1360,lay:'FR',dr:.52,tire:'205/55R16（資料に無く推定）',cda:.62,eng:'3sge',gb:'sxe10mt',ty:'ps4s',body:'sedan',Lm:4400,Hm:1410,wb:2670,c1:'#e4e5e6',c2:'#979ba0'},
+ {id:'aristo2',gen:'2代目 JZS161（1997〜2004年）',mk:'トヨタ',model:'アリスト',gr:'V300',cat:'セダン',sub:'FR・4AT',yr:'1997年',kg:1680,lay:'FR',dr:.52,tire:'225/55R16',cda:.7,eng:'2jzari',gb:'ari4at',ty:'ps5',body:'sedan',Lm:4805,Hm:1435,wb:2800,c1:'#3b3f45',c2:'#191b1e'},
+ {id:'vitz1',gen:'初代 NCP13（1999〜2005年）',mk:'トヨタ',model:'ヴィッツ',gr:'RS（4AT）',cat:'コンパクト',sub:'FF・4AT',yr:'2004年',kg:960,lay:'FF',dr:.57,tire:'185/55R15',cda:.65,eng:'1nzvitz',gb:'k4at',ty:'ec204',body:'shatch',Lm:3660,Hm:1485,wb:2370,c1:'#e2b23a',c2:'#85661a'},
+ {id:'altow',gen:'HA12S',mk:'スズキ',model:'アルトワークス',gr:'リミテッド（5MT）',cat:'軽',sub:'FF・5MT',yr:'1990年代',kg:690,lay:'FF',dr:.57,tire:'155/55R14',cda:.7,eng:'f6a',gb:'ha12mt',ty:'ec204',body:'shatch',Lm:3395,Hm:1450,wb:2360,c1:'#c8352d',c2:'#7a1a15'}
+];
+const CARS=[
+ {id:'nboxna',gen:'3代目 JF5（2023年〜）',mk:'ホンダ',model:'N-BOX',gr:'ファッション（自然吸気）',cat:'軽',sub:'JF5・FF・CVT',yr:'2023年〜',kg:920,lay:'FF',dr:.57,tire:'155/65R14',dia:.557,cda:.85,eng:'s07bna',gb:'nboxcvt',ty:'ec204',body:'kei',Lm:3395,Hm:1790,wb:2520,c1:'#e9e6dc',c2:'#a6a294'},
+ {id:'nbox',gen:'3代目 JF5（2023年〜）',mk:'ホンダ',model:'N-BOX',gr:'カスタム ターボ',cat:'軽',sub:'JF5・FF・CVT',yr:'2023年〜',kg:950,lay:'FF',dr:.57,tire:'165/55R15',dia:.5625,cda:.85,eng:'s07b',gb:'nboxcvt',ty:'ec204',body:'kei',Lm:3395,Hm:1790,wb:2520,c1:'#f2f3f1',c2:'#a9aeb2'},
+ {id:'copen',gen:'2代目（2014年〜）',mk:'ダイハツ',model:'コペン',gr:'GR SPORT',cat:'軽',sub:'FF・5MT',yr:'2025年',kg:850,lay:'FF',dr:.57,tire:'165/50R16',dia:.571,cda:.62,eng:'kf',gb:'copenmt',ty:'ps5',body:'roadster',Lm:3395,Hm:1280,wb:2230,c1:'#f6f6f4',c2:'#a3a7ab'},
+ {id:'jimny',gen:'4代目 JB64（2018年〜）',mk:'スズキ',model:'ジムニー',gr:'XC',cat:'オフロード',sub:'JB64・パートタイム4WD・5MT',yr:'現行',kg:1060,lay:'4WD',dr:.95,tire:'175/80R16',dia:.686,cda:1.15,eng:'r06a',gb:'jimnymt',ty:'ec204',body:'suv',Lm:3395,Hm:1725,wb:2250,c1:'#5f7a4a',c2:'#33432a'},
+ {id:'lc300',gen:'300系（2021年〜）',mk:'トヨタ',model:'ランドクルーザー',gr:'ZX（300系）',cat:'オフロード',sub:'VJA300W・4WD・10AT',yr:'2021年〜',kg:2500,lay:'4WD',dr:.95,tire:'265/55R20',dia:.80,cda:1.3,eng:'v35a',gb:'lc10at',ty:'ps4s',body:'suv',Lm:4985,Hm:1925,wb:2850,c1:'#e7e4dc',c2:'#9a968c'},
+ {id:'gr86',gen:'ZN8（2021年〜）',mk:'トヨタ',model:'GR86',gr:'RZ',cat:'スポーツ',sub:'ZN8・FR・6MT',yr:'2026年',kg:1280,lay:'FR',dr:.6,tire:'215/40R18',dia:.629,cda:.72,eng:'fa24',gb:'gr86mt',ty:'ps4s',body:'coupe',Lm:4265,Hm:1280,wb:2575,c1:'#e0443c',c2:'#8e1d18'},
+ {id:'supra',gen:'GRスープラ（2019年〜）',mk:'トヨタ',model:'GRスープラ',gr:'RZ',cat:'スポーツ',sub:'FR・6MT',yr:'2024年',kg:1520,lay:'FR',dr:.6,tire:'275/35ZR19（後輪）',dia:.675,cda:.68,eng:'b58',gb:'supramt',ty:'ps4s',body:'coupe',Lm:4380,Hm:1295,wb:2470,c1:'#bfc6cd',c2:'#646c74'},
+ {id:'gry',gen:'GXPA16（2020年〜）',mk:'トヨタ',model:'GRヤリス',gr:'RZ',cat:'スポーツ',sub:'GXPA16・4WD・6MT',yr:'2025年',kg:1280,lay:'4WD',dr:.95,tire:'225/40R18',dia:.637,cda:.72,eng:'g16e',gb:'grymt',ty:'ps4s',body:'shatch',Lm:3995,Hm:1455,wb:2560,c1:'#3b7fd4',c2:'#173d73'},
+ {id:'ae86',gen:'AE86（1983〜1987年）',mk:'トヨタ',model:'スプリンタートレノ',gr:'GT-APEX（AE86）',cat:'スポーツ',sub:'FR・5MT',yr:'1983年',kg:925,lay:'FR',dr:.6,tire:'185/70R13',dia:.589,cda:.65,eng:'4agu',gb:'ae86mt',ty:'ad09',body:'coupe',Lm:4205,Hm:1335,wb:2400,c1:'#f4f4f2',c2:'#2a2d31'},
+ {id:'markii',gen:'JZX100（1996〜2000年）',mk:'トヨタ',model:'マークII',gr:'ツアラーV（JZX100）',cat:'セダン',sub:'FR・5MT',yr:'1998年',kg:1480,lay:'FR',dr:.6,tire:'225/50R16（後輪）',dia:.631,cda:.7,eng:'1jz',gb:'jzxmt',ty:'ad09',body:'sedan',Lm:4760,Hm:1400,wb:2730,c1:'#dfe2e5',c2:'#8b9096'},
+ {id:'alph',gen:'4代目（2023年〜）',mk:'トヨタ',model:'アルファード',gr:'Z（ガソリン）',cat:'ミニバン',sub:'FF・CVT',yr:'2026年',kg:2060,lay:'FF',dr:.57,tire:'225/65R17（選べるサイズの1つ）',dia:.724,cda:1.0,eng:'2arfe',gb:'alphcvt',ty:'ec204',body:'kei',Lm:4995,Hm:1935,wb:3000,c1:'#f3f1ea',c2:'#aaa69b'},
+ {id:'civicrs',gen:'11代目（2021年〜）',mk:'ホンダ',model:'シビック',gr:'RS',cat:'ハッチバック',sub:'FL1・FF・6MT',yr:'2025年',kg:1350,lay:'FF',dr:.57,tire:'235/40R18',dia:.645,cda:.66,eng:'l15c',gb:'civicmt',ty:'ps4s',body:'hatch',Lm:4560,Hm:1410,wb:2735,c1:'#4c5560',c2:'#262b31'},
+ {id:'ctr',gen:'11代目（2021年〜）',mk:'ホンダ',model:'シビック',gr:'タイプR（FL5）',cat:'スポーツ',sub:'FL5・FF・6MT',yr:'2022年〜',kg:1430,lay:'FF',dr:.57,tire:'265/30ZR19',dia:.642,cda:.75,eng:'k20c',gb:'ctrmt',ty:'ps4s',body:'hatch',Lm:4595,Hm:1405,wb:2735,c1:'#f4f5f6',c2:'#9fa5ab',wing:1},
+ {id:'ek9',gen:'6代目 EK（1995〜2000年）',mk:'ホンダ',model:'シビック',gr:'タイプR（EK9）',cat:'スポーツ',sub:'FF・5MT',yr:'1997年',kg:1050,lay:'FF',dr:.57,tire:'195/55R15',dia:.596,cda:.62,eng:'b16b',gb:'ek9mt',ty:'ad09',body:'shatch',Lm:4180,Hm:1360,wb:2620,c1:'#f6f6f4',c2:'#a3a7ab',wing:1},
+ {id:'s2k',gen:'AP1（1999〜2005年）',mk:'ホンダ',model:'S2000',gr:'AP1',cat:'スポーツ',sub:'FR・6MT',yr:'2003年',kg:1240,lay:'FR',dr:.6,tire:'225/50R16（後輪）',dia:.631,cda:.7,eng:'f20c',gb:'s2kmt',ty:'ps4s',body:'roadster',Lm:4135,Hm:1285,wb:2400,c1:'#f28a2e',c2:'#a24d0c'},
+ {id:'z',gen:'RZ34（2022年〜）',mk:'日産',model:'フェアレディZ',gr:'Version ST',cat:'スポーツ',sub:'RZ34・FR・6MT',yr:'2024年',kg:1580,lay:'FR',dr:.62,tire:'275/35R19（後輪）',dia:.675,cda:.7,eng:'vr30',gb:'zmt',ty:'ps4s',body:'coupe',Lm:4380,Hm:1315,wb:2550,c1:'#f0c040',c2:'#a77a12'},
+ {id:'zn',gen:'RZ34（2022年〜）',mk:'日産',model:'フェアレディZ',gr:'NISMO',cat:'スポーツ',sub:'RZ34・FR・9AT',yr:'2024年',kg:1680,lay:'FR',dr:.62,tire:'285/35R19（後輪）',dia:.682,cda:.7,eng:'vr30n',gb:'z9at',ty:'re71rs',body:'coupe',Lm:4410,Hm:1315,wb:2550,c1:'#f2f3f4',c2:'#9aa0a6'},
+ {id:'skygt',gen:'V37（2014年〜）',mk:'日産',model:'スカイライン',gr:'GT（V37）',cat:'セダン',sub:'FR・7AT',yr:'2023年',kg:1700,lay:'FR',dr:.6,tire:'225/55RF17',dia:.679,cda:.66,eng:'vr30g',gb:'skyat_gt',ty:'ps5',body:'sedan',Lm:4810,Hm:1440,wb:2850,c1:'#2f4a6b',c2:'#16243a'},
+ {id:'sky400',gen:'V37（2014年〜）',mk:'日産',model:'スカイライン',gr:'400R（V37）',cat:'セダン',sub:'FR・7AT',yr:'2023年',kg:1760,lay:'FR',dr:.6,tire:'245/40RF19',dia:.679,cda:.66,eng:'vr30s',gb:'skyat_400',ty:'ps4s',body:'sedan',Lm:4810,Hm:1440,wb:2850,c1:'#c9cdd1',c2:'#6d7378'},
+ {id:'r32',gen:'R32（1989〜1994年）',mk:'日産',model:'スカイライン',gr:'GT-R（BNR32）',cat:'スポーツ',sub:'4WD・5MT',yr:'1989年',kg:1430,lay:'4WD',dr:.95,tire:'225/50R16',dia:.631,cda:.7,eng:'rb26r32',gb:'r32mt',ty:'ad09',body:'coupe',Lm:4545,Hm:1340,wb:2615,c1:'#3a3f46',c2:'#16181b'},
+ {id:'serena',gen:'C28（2022年〜）',mk:'日産',model:'セレナ',gr:'XV（ガソリン）',cat:'ミニバン',sub:'C28・FF・CVT',yr:'2022年',kg:1680,lay:'FF',dr:.57,tire:'205/65R16',dia:.673,cda:.95,eng:'mr20dd',gb:'serenacvt',ty:'ec204',body:'kei',Lm:4690,Hm:1870,wb:2870,c1:'#e9ecef',c2:'#a1a6ab'},
+ {id:'wrx',gen:'VBH（2021年〜）',mk:'スバル',model:'WRX S4',gr:'STI Sport R EX',cat:'セダン',sub:'VBH・4WD・CVT',yr:'2024年〜',kg:1610,lay:'4WD',dr:.95,tire:'245/40R18',dia:.653,cda:.7,eng:'fa24t',gb:'wrxcvt',ty:'ps4s',body:'sedan',Lm:4670,Hm:1465,wb:2675,c1:'#2453a6',c2:'#112a5c'},
+ {id:'p911',gen:'992（2019年〜）',mk:'ポルシェ',model:'911',gr:'カレラ（992）',cat:'スポーツ',sub:'RR・8速PDK',yr:'2025年',kg:1540,lay:'RR',dr:.66,tire:'295/35ZR20（後輪）',dia:.715,cda:.62,eng:'p992',gb:'pdk8',ty:'ps4s',body:'fast',Lm:4545,Hm:1300,wb:2450,c1:'#d8dcdf',c2:'#7e858b'},
+ {id:'golf',gen:'8代目（2021年〜）',mk:'フォルクスワーゲン',model:'ゴルフ',gr:'GTI（2022年）',cat:'ハッチバック',sub:'FF・7速DSG',yr:'2022年',kg:1430,lay:'FF',dr:.57,tire:'225/40R18',dia:.637,cda:.66,eng:'dnp',gb:'dsg7',ty:'ps4s',body:'shatch',Lm:4295,Hm:1465,wb:2620,c1:'#d63a33',c2:'#801c17'}
+].concat(TOYOTA_CARS).map(c=>{if(!c.dia){const m=c.tire.match(/(\d+)\/(\d+)Z?RF?(\d+)/);c.dia=(m[1]*m[2]/50+m[3]*25.4)/1000}return Object.assign(c,{nm:c.mk+' '+c.model+' '+c.gr})});
+const hv=(o)=>Object.assign({el:1,ind:'ハイブリッド',yr:'2026年',t1:0,t2:0,pr:0,sysAp:1},o,o.mtq?{tq:o.mtq+o.etq+(o.rtq||0),tqAp:1}:{},{kw:o.kw||Math.round(.7*(o.ekw+o.mkw)+.1*(o.rkw||0)),ps:Math.round((o.kw||Math.round(.7*(o.ekw+o.mkw)+.1*(o.rkw||0)))*1.36)});
+const ENG=[
+ {id:'s07b',yr:'2023年〜',lay:'直列',cyl:3,ind:'ターボ',mk:'ホンダ',nm:'S07B（ターボ）',car:'N-BOX ターボ',L:'0.658L',kw:47,ps:64,pr:6000,tq:104,t1:2600,t2:2600,kg:70},
+ {id:'r06a',yr:'2022年',lay:'直列',cyl:3,ind:'ターボ',mk:'スズキ',nm:'R06A（ターボ）',car:'ジムニー',L:'0.66L',kw:47,ps:64,pr:6000,tq:96,t1:3500,t2:3500,kg:70},
+ {id:'pevpr',yr:'2025年',lay:'直列',cyl:4,ind:'自然吸気',mk:'マツダ',nm:'PE-VPR[RS]',car:'ロードスターRF',L:'1.997L',kw:135,ps:184,pr:7000,tq:205,t1:4000,t2:4000,kg:115},
+ {id:'fa24',yr:'2026年',lay:'水平対向',cyl:4,ind:'自然吸気',mk:'スバル',nm:'FA24（自然吸気）',car:'GR86 / BRZ',L:'2.387L',kw:173,ps:235,pr:7000,tq:250,t1:3700,t2:3700,kg:125},
+ {id:'fa24t',yr:'2021年〜',lay:'水平対向',cyl:4,ind:'ターボ',mk:'スバル',nm:'FA24（ターボ）',car:'WRX S4',L:'2.387L',kw:202,ps:275,pr:5600,tq:375,t1:2000,t2:4800,kg:145},
+ {id:'g16e',yr:'2025年',lay:'直列',cyl:3,ind:'ターボ',mk:'トヨタ',nm:'G16E-GTS',car:'GRヤリス',L:'1.618L',kw:224,ps:304,pr:6500,tq:400,t1:3250,t2:4600,kg:115},
+ {id:'k20c',yr:'2022年〜',lay:'直列',cyl:4,ind:'ターボ',mk:'ホンダ',nm:'K20C',car:'シビック タイプR',L:'1.995L',kw:243,ps:330,pr:6500,tq:420,t1:2600,t2:4000,kg:140},
+ {id:'vr30',yr:'2024年',lay:'V型',cyl:6,ind:'ツインターボ',mk:'日産',nm:'VR30DDTT',car:'フェアレディZ',L:'2.997L',kw:298,ps:405,pr:6400,tq:475,t1:1600,t2:5600,kg:190},
+ {id:'2urgse',yr:'2025年',lay:'V型',cyl:8,ind:'自然吸気',mk:'レクサス',nm:'2UR-GSE',car:'LC500',L:'5.0L',kw:351,ps:477,pr:7100,tq:540,t1:4800,t2:4800,kg:200},
+ {id:'vr38',yr:'2024年',lay:'V型',cyl:6,ind:'ツインターボ',mk:'日産',nm:'VR38DETT',car:'GT-R（2025年モデル）',L:'3.8L',kw:419,ps:570,pr:6800,tq:637,t1:3300,t2:5800,kg:260},
+ {id:'b58',yr:'2024年',lay:'直列',cyl:6,ind:'ターボ',mk:'トヨタ',nm:'B58B30B',car:'GRスープラ RZ',L:'2.997L',kw:285,ps:387,pr:5800,tq:500,t1:1800,t2:5000,kg:180},
+ {id:'2jz',yr:'1993年',lay:'直列',cyl:6,ind:'ツインターボ',mk:'トヨタ',nm:'2JZ-GTE',car:'スープラ RZ（JZA80・1993年）',L:'3.0L',kw:206,ps:280,pr:5600,tq:431.5,t1:3600,t2:3600,kg:230},
+ {id:'rb26',yr:'2000年',lay:'直列',cyl:6,ind:'ツインターボ',mk:'日産',nm:'RB26DETT',car:'スカイラインGT-R V-spec II（BNR34）',L:'2.568L',kw:206,ps:280,pr:6800,tq:392,t1:4400,t2:4400,kg:260},
+ {id:'13b',yr:'2000年',lay:'ロータリー',cyl:2,ind:'シーケンシャルツインターボ',mk:'マツダ',nm:'13B-REW（ロータリー）',car:'RX-7 タイプRS（FD3S・2000年）',L:'654cc×2ローター',kw:206,ps:280,pr:6500,tq:314,t1:5000,t2:5000,kg:140},
+ {id:'f20c',yr:'2003年',lay:'直列',cyl:4,ind:'自然吸気',mk:'ホンダ',nm:'F20C',car:'S2000（AP1・2003年）',L:'1.997L',kw:184,ps:250,pr:8300,tq:218,t1:7500,t2:7500,kg:145},
+ {id:'4b11',yr:'2012年',lay:'直列',cyl:4,ind:'ターボ',mk:'三菱',nm:'4B11（ターボ）',car:'ランサーエボリューションX GSR（2012年）',L:'2.0L',kw:221,ps:300,pr:6500,tq:422,t1:3500,t2:3500,kg:160},
+ {id:'ej20',yr:'2016年',lay:'水平対向',cyl:4,ind:'ターボ',mk:'スバル',nm:'EJ20（ターボ）',car:'WRX STI（2016年）',L:'1.994L',kw:227,ps:308,pr:6400,tq:422,t1:4400,t2:4400,kg:150},
+ {id:'kf',yr:'2025年',lay:'直列',cyl:3,ind:'ターボ',mk:'ダイハツ',nm:'KF（ターボ）',car:'コペン GR SPORT',L:'0.658L',kw:47,ps:64,pr:6400,tq:92,t1:3200,t2:3200,kg:65}
+,
+ {id:'s07bna',yr:'2023年〜',lay:'直列',cyl:3,ind:'自然吸気',mk:'ホンダ',nm:'S07B（自然吸気）',car:'N-BOX',L:'0.658L',kw:43,ps:58,pr:7300,tq:65,t1:4800,t2:4800,kg:65},
+ {id:'l15c',yr:'2025年',lay:'直列',cyl:4,ind:'ターボ',mk:'ホンダ',nm:'L15C',car:'シビック RS',L:'1.5L',kw:134,ps:182,pr:6000,tq:240,t1:1700,t2:4500,kg:110},
+ {id:'b16b',yr:'1997年',lay:'直列',cyl:4,ind:'自然吸気',mk:'ホンダ',nm:'B16B',car:'シビック タイプR（EK9）',L:'1.595L',kw:136,ps:185,pr:8200,tq:160,t1:7500,t2:7500,kg:120},
+ {id:'vr30n',yr:'2024年',lay:'V型',cyl:6,ind:'ツインターボ',mk:'日産',nm:'VR30DDTT（NISMO専用）',car:'フェアレディZ NISMO',L:'2.997L',kw:309,ps:420,pr:6400,tq:520,t1:2000,t2:5200,kg:190},
+ {id:'vr30s',yr:'2023年',lay:'V型',cyl:6,ind:'ツインターボ',mk:'日産',nm:'VR30DDTT（400R）',car:'スカイライン 400R',L:'2.997L',kw:298,ps:405,pr:6400,tq:475,t1:1600,t2:5200,kg:190},
+ {id:'vr30g',yr:'2023年',lay:'V型',cyl:6,ind:'ツインターボ',mk:'日産',nm:'VR30DDTT（GT）',car:'スカイライン GT',L:'2.997L',kw:224,ps:304,pr:6400,tq:400,t1:1600,t2:5200,kg:190},
+ {id:'rb26r32',yr:'1989年',lay:'直列',cyl:6,ind:'ツインターボ',mk:'日産',nm:'RB26DETT（R32）',car:'スカイラインGT-R（BNR32）',L:'2.568L',kw:206,ps:280,pr:6800,tq:353,t1:4400,t2:4400,kg:260},
+ {id:'mr20dd',yr:'2022年',lay:'直列',cyl:4,ind:'自然吸気',mk:'日産',nm:'MR20DD',car:'セレナ（ガソリン）',L:'2.0L',kw:110,ps:150,pr:6000,tq:200,t1:4400,t2:4400,kg:125},
+ {id:'sr20',yr:'1999年',lay:'直列',cyl:4,ind:'ターボ',mk:'日産',nm:'SR20DET',car:'シルビア スペックR（S15）',L:'2.0L',kw:184,ps:250,pr:6400,tq:274.6,t1:4800,t2:4800,kg:150},
+ {id:'1jz',yr:'1998年',lay:'直列',cyl:6,ind:'ターボ',mk:'トヨタ',nm:'1JZ-GTE',car:'マークII ツアラーV（JZX100）',L:'2.5L',kw:206,ps:280,pr:6200,tq:377.6,t1:2400,t2:2400,kg:200},
+ {id:'v35a',yr:'2021年',lay:'V型',cyl:6,ind:'ツインターボ',mk:'トヨタ',nm:'V35A-FTS',car:'ランドクルーザー ZX（300系）',L:'3.5L',kw:305,ps:415,pr:5200,tq:650,t1:2000,t2:3600,kg:230},
+ {id:'4agu',yr:'1983年',lay:'直列',cyl:4,ind:'自然吸気',mk:'トヨタ',nm:'4A-GEU',car:'スプリンタートレノ GT-APEX（AE86）',L:'1.587L',kw:96,ps:130,pr:6600,tq:149,t1:5200,t2:5200,kg:105,gross:1},
+ {id:'2arfe',yr:'2026年',lay:'直列',cyl:4,ind:'自然吸気',mk:'トヨタ',nm:'2AR-FE',car:'アルファード（ガソリン）',L:'2.493L',kw:125,ps:170,pr:5400,tq:232,t1:4100,t2:4100,kg:140},
+ {id:'4g63',yr:'2000年',lay:'直列',cyl:4,ind:'ターボ',mk:'三菱',nm:'4G63',car:'ランサーエボリューションVI GSR',L:'2.0L',kw:206,ps:280,pr:6500,tq:372.6,t1:2750,t2:2750,kg:165},
+ {id:'p992',yr:'2025年',lay:'水平対向',cyl:6,ind:'ツインターボ',mk:'ポルシェ',nm:'3.0L 水平対向6気筒ツインターボ',car:'911 カレラ（992）',L:'3.0L',kw:290,ps:394,pr:7500,tq:450,t1:1950,t2:5000,kg:190},
+ {id:'dnp',yr:'2022年',lay:'直列',cyl:4,ind:'ターボ',mk:'フォルクスワーゲン',nm:'DNP（2.0L ターボ）',car:'ゴルフ GTI',L:'1.984L',kw:180,ps:245,pr:6500,tq:370,t1:1600,t2:4300,kg:140}
+,
+ {id:'m15fks',yr:'2026年',lay:'直列',cyl:3,ind:'自然吸気',mk:'トヨタ',nm:'M15A-FKS',car:'ヤリス / ヤリスクロス / シエンタ（ガソリン）',L:'1.490L',kw:88,ps:120,pr:6600,tq:145,t1:4800,t2:5200,kg:85},
+ {id:'1krvet',yr:'2026年',lay:'直列',cyl:3,ind:'ターボ',mk:'トヨタ',nm:'1KR-VET',car:'ルーミー カスタム G-T',L:'1.0L',kw:72,ps:98,pr:6000,tq:140,t1:2400,t2:4000,kg:75},
+ {id:'1krfe',yr:'2026年',lay:'直列',cyl:3,ind:'自然吸気',mk:'トヨタ',nm:'1KR-FE',car:'ルーミー',L:'1.0L',kw:51,ps:69,pr:6000,tq:92,t1:4400,t2:4400,kg:70},
+ {id:'wave',yr:'2026年',lay:'直列',cyl:3,ind:'自然吸気',mk:'トヨタ',nm:'WA-VE',car:'ライズ（1.2L）',L:'1.2L',kw:64,ps:87,pr:6000,tq:113,t1:4500,t2:4500,kg:80},
+ {id:'1gd',yr:'2026年',lay:'直列',cyl:4,ind:'ディーゼルターボ',mk:'トヨタ',nm:'1GD-FTV',car:'ランドクルーザー250（ディーゼル）',L:'2.754L',kw:150,ps:204,pr:3400,tq:500,t1:1600,t2:2800,kg:230},
+ {id:'2tr',yr:'2026年',lay:'直列',cyl:4,ind:'自然吸気',mk:'トヨタ',nm:'2TR-FE',car:'ランドクルーザー250（ガソリン）',L:'2.693L',kw:120,ps:163,pr:5200,tq:246,t1:3900,t2:3900,kg:160},
+ {id:'t24t',yr:'2026年',lay:'直列',cyl:4,ind:'ターボ',mk:'トヨタ',nm:'T24A-FTS',car:'ヴェルファイア（ターボ）',L:'2.4L',kw:205,ps:279,pr:6000,tq:430,t1:1700,t2:3600,kg:150},
+ hv({id:'m15hv',mk:'トヨタ',nm:'M15A-FXE＋1NM（ハイブリッド）',car:'アクア / ヤリス / ヤリスクロス / シエンタ',L:'1.490L',lay:'直列',cyl:3,ekw:67,mkw:59,mtq:141,etq:120,rtq:0,etxt:'M15A-FXE 67kW（91PS）/120N・m、モーター1NM 59kW/141N・m',ft:'ハイブリッド（直列3気筒1.5L＋モーター）',kg:140}),
+ hv({id:'m20hv',mk:'トヨタ',nm:'M20A-FXS（2.0Lハイブリッド）',car:'プリウス / カローラクロス',L:'1.986L',lay:'直列',cyl:4,ekw:114,mkw:83,mtq:206,etq:188,rtq:0,etxt:'M20A-FXS 114kW（155PS）/188N・m、モーター83kW/206N・m',ft:'ハイブリッド（直列4気筒2.0L＋モーター）',kg:170}),
+ hv({id:'m20phev',mk:'トヨタ',nm:'M20A-FXS（プラグインハイブリッド）',car:'プリウス PHEV',L:'1.986L',lay:'直列',cyl:4,ind:'プラグインハイブリッド',ekw:113,mkw:120,mtq:208,etq:188,rtq:0,etxt:'M20A-FXS 113kW（154PS）/188N・m、モーター120kW/208N・m',ft:'プラグインハイブリッド（直列4気筒2.0L＋モーター）',kg:230}),
+ hv({id:'2zrhv',mk:'トヨタ',nm:'2ZR-FXE＋1VM（ハイブリッド）',car:'ノア / ヴォクシー / カローラ',L:'1.797L',lay:'直列',cyl:4,ekw:72,mkw:70,mtq:185,etq:142,rtq:0,etxt:'2ZR-FXE 72kW（98PS）/142N・m、モーター1VM 70kW/185N・m',ft:'ハイブリッド（直列4気筒1.8L＋モーター）',kg:160}),
+ hv({id:'a25hv4',mk:'トヨタ',nm:'A25A-FXS（E-Four ハイブリッド）',car:'RAV4 / クラウン クロスオーバー / クラウン スポーツ',L:'2.487L',lay:'直列',cyl:4,ekw:137,mkw:100,rkw:40,mtq:208,etq:221,rtq:121,etxt:'A25A-FXS 137kW（186PS）/221N・m、前モーター100kW/208N・m、後モーター40kW/121N・m',ft:'ハイブリッド（直列4気筒2.5L＋前後モーター）',kg:200}),
+ hv({id:'a25hvh',mk:'トヨタ',nm:'A25A-FXS（ハリアー E-Four）',car:'ハリアー',L:'2.487L',lay:'直列',cyl:4,ekw:131,mkw:88,rkw:40,mtq:202,etq:221,rtq:121,etxt:'A25A-FXS 131kW（178PS）/221N・m、前モーター88kW/202N・m、後モーター40kW/121N・m',ft:'ハイブリッド（直列4気筒2.5L＋前後モーター）',kg:200}),
+ hv({id:'a25phev',mk:'トヨタ',nm:'A25A-FXS（RAV4 PHEV）',car:'RAV4 PHEV',L:'2.487L',lay:'直列',cyl:4,ind:'プラグインハイブリッド',ekw:137,mkw:151,rkw:41,mtq:272,etq:229,rtq:123,etxt:'A25A-FXS 137kW（186PS）/229N・m、前モーター151kW/272N・m、後モーター41kW/123N・m',ft:'プラグインハイブリッド（直列4気筒2.5L＋前後モーター）',kg:260}),
+ hv({id:'a25p134',mk:'トヨタ',nm:'A25A-FXS（クラウン スポーツ PHEV）',car:'クラウン スポーツ RS',L:'2.487L',lay:'直列',cyl:4,ind:'プラグインハイブリッド',ekw:130,mkw:134,rkw:40,mtq:270,etq:219,rtq:121,etxt:'A25A-FXS 130kW（177PS）/219N・m、前モーター134kW/270N・m、後モーター40kW/121N・m',ft:'プラグインハイブリッド（直列4気筒2.5L＋前後モーター）',kg:260}),
+ hv({id:'a25v',mk:'トヨタ',nm:'A25A-FXS（ヴェルファイア ハイブリッド）',car:'ヴェルファイア',L:'2.487L',lay:'直列',cyl:4,ekw:130,mkw:134,mtq:270,etq:219,rtq:0,etxt:'A25A-FXS 130kW（177PS）/219N・m、モーター134kW/270N・m',ft:'ハイブリッド（直列4気筒2.5L＋モーター）',kg:200}),
+ hv({id:'t24dbh',mk:'トヨタ',nm:'T24A-FTS（デュアルブーストハイブリッド）',car:'クラウン クロスオーバー RS',L:'2.4L',lay:'直列',cyl:4,ind:'ターボハイブリッド',ekw:200,mkw:61,rkw:59,kw:260,tq:460,etxt:'T24A-FTS 200kW（272PS）/460N・m、前モーター61kW/292N・m、後モーター59kW/169N・m',ft:'ターボハイブリッド（直列4気筒2.4Lターボ＋前後モーター、6速AT）',kg:230}),
+ hv({id:'2urhv',mk:'トヨタ',nm:'2UR-FSE（ハイブリッド）',car:'センチュリー',L:'5.0L',lay:'V型',cyl:8,ekw:280,mkw:165,mtq:300,etq:510,rtq:0,etxt:'2UR-FSE 280kW（381PS）/510N・m、モーター165kW/300N・m',ft:'ハイブリッド（V型8気筒5.0L＋モーター）',kg:300}),
+ hv({id:'raizehv',mk:'トヨタ',nm:'WA-VEX＋E1A（e-SMART）',car:'ライズ ハイブリッド',L:'1.2L',lay:'直列',cyl:3,ind:'シリーズハイブリッド',ekw:60,mkw:78,kw:78,tq:170,etxt:'WA-VEX 60kW（82PS）/105N・m は発電専用、走るのはモーターE1A 78kW/170N・m',ft:'シリーズハイブリッド（エンジンで発電し、モーターだけで走る）',sysAp:0,kg:130}),
+ hv({id:'bz4xf',bat:74.69,mk:'トヨタ',nm:'bZ4X フロントモーター',car:'bZ4X（FWD）',L:'—',lay:'モーター',cyl:0,ind:'電気自動車',ekw:0,mkw:167,kw:167,tq:268,G:13.817,etxt:'前モーター 167kW/268N・m、減速比13.817',ft:'電気自動車（前モーター）',sysAp:0,kg:120}),
+ hv({id:'bz4xa',bat:74.69,mk:'トヨタ',nm:'bZ4X 前後モーター',car:'bZ4X（4WD）',L:'—',lay:'モーター',cyl:0,ind:'電気自動車',ekw:0,mkw:167,rkw:88,kw:255,tq:437,G:13.8,etxt:'前モーター 167kW/268N・m、後モーター 88kW/169N・m（トルクは前後を足した概算）',ft:'電気自動車（前後モーター）',sysAp:1,kg:180}),
+ hv({id:'mirai',mk:'トヨタ',nm:'3KM（燃料電池車のモーター）',car:'MIRAI',L:'—',lay:'モーター',cyl:0,ind:'燃料電池車',ekw:0,mkw:134,kw:134,tq:300,G:11.691,etxt:'モーター3KM 134kW（182PS）/300N・m、減速比11.691',ft:'燃料電池車（水素で発電し、モーターで走る）',sysAp:0,kg:200})
+,
+ {id:'2urrcf',yr:'2026年',lay:'V型',cyl:8,ind:'自然吸気',mk:'レクサス',nm:'2UR-GSE（RC F）',car:'RC F',L:'4.968L',kw:354,ps:481,pr:7100,tq:535,t1:4800,t2:4800,kg:200},
+ {id:'v35lx',yr:'2026年',lay:'V型',cyl:6,ind:'ツインターボ（ハイブリッド）',mk:'レクサス',nm:'V35A-FTS（LX700h）',car:'LX700h',L:'3.444L',kw:300,ps:408,pr:5200,tq:650,t1:2000,t2:3600,kg:260},
+ hv({id:'lbxhv',mk:'レクサス',nm:'M15A-FXE（LBX ハイブリッド）',car:'LBX',L:'1.490L',lay:'直列',cyl:3,ekw:67,mkw:69,mtq:185,etq:120,etxt:'M15A-FXE 67kW（91PS）/120N・m、モーター69kW/185N・m',ft:'ハイブリッド（直列3気筒1.5L＋モーター）',kg:140}),
+ hv({id:'uxhv',mk:'レクサス',nm:'M20A-FXS（UX300h）',car:'UX300h',L:'1.986L',lay:'直列',cyl:4,ekw:113,mkw:83,mtq:206,etq:188,etxt:'M20A-FXS 113kW（154PS）/188N・m、モーター83kW/206N・m',ft:'ハイブリッド（直列4気筒2.0L＋モーター）',kg:170}),
+ hv({id:'nxhv',mk:'レクサス',nm:'A25A-FXS（NX350h / ES350h）',car:'NX350h / ES350h',L:'2.487L',lay:'直列',cyl:4,ekw:139,mkw:119,rkw:41,mtq:272,etq:235,rtq:123,etxt:'A25A-FXS 139kW（189PS）/235N・m、前モーター119kW/272N・m、後モーター41kW/123N・m',ft:'ハイブリッド（直列4気筒2.5L＋前後モーター）',kg:210}),
+ hv({id:'nxphev',mk:'レクサス',nm:'A25A-FXS（NX450h+）',car:'NX450h+',L:'2.487L',lay:'直列',cyl:4,ind:'プラグインハイブリッド',ekw:139,mkw:151,rkw:41,mtq:272,etq:235,rtq:123,etxt:'A25A-FXS 139kW（189PS）/235N・m、前モーター151kW/272N・m、後モーター41kW/123N・m',ft:'プラグインハイブリッド（直列4気筒2.5L＋前後モーター）',kg:260}),
+ hv({id:'rxphev',mk:'レクサス',nm:'A25A-FXS（RX450h+）',car:'RX450h+',L:'2.487L',lay:'直列',cyl:4,ind:'プラグインハイブリッド',ekw:136,mkw:134,rkw:40,mtq:270,etq:228,rtq:121,etxt:'A25A-FXS 136kW（185PS）/228N・m、前モーター134kW/270N・m、後モーター40kW/121N・m',ft:'プラグインハイブリッド（直列4気筒2.5L＋前後モーター）',kg:260}),
+ hv({id:'rx500h',mk:'レクサス',nm:'T24A-FTS（RX500h / LM500h）',car:'RX500h / LM500h',L:'2.393L',lay:'直列',cyl:4,ind:'ターボハイブリッド',ekw:202,mkw:64,rkw:76,kw:272,tq:460,etxt:'T24A-FTS 202kW（275PS）/460N・m、前モーター64kW/292N・m、後モーター76kW/169N・m',ft:'ターボハイブリッド（直列4気筒2.4Lターボ＋前後モーター、6速AT）',kg:230}),
+ hv({id:'lshv',mk:'レクサス',nm:'8GR-FXS（LS500h）',car:'LS500h',L:'3.456L',lay:'V型',cyl:6,ekw:220,mkw:132,mtq:300,etq:356,etxt:'8GR-FXS 220kW（299PS）/356N・m、モーター132kW/300N・m',ft:'ハイブリッド（V型6気筒3.5L＋モーター）',kg:230}),
+ hv({id:'ishv',mk:'レクサス',nm:'2AR-FSE（IS300h）',car:'IS300h',L:'2.493L',lay:'直列',cyl:4,ekw:131,mkw:105,mtq:300,etq:221,etxt:'2AR-FSE 131kW（178PS）/221N・m、モーター105kW/300N・m',ft:'ハイブリッド（直列4気筒2.5L＋モーター）',kg:190}),
+ hv({id:'rz350',bat:74.69,mk:'レクサス',nm:'RZ350e フロントモーター',car:'RZ350e',L:'—',lay:'モーター',cyl:0,ind:'電気自動車',ekw:0,mkw:167,kw:167,tq:268,G:13.817,etxt:'前モーター167kW/268N・m（減速比は概算）',ft:'電気自動車（前モーター）',sysAp:0,kg:120}),
+ hv({id:'rz550',bat:76.96,mk:'レクサス',nm:'RZ550e 前後モーター',car:'RZ550e',L:'—',lay:'モーター',cyl:0,ind:'電気自動車',ekw:0,mkw:167,rkw:167,kw:334,tq:536,G:12.363,etxt:'前後モーター各167kW/268N・m（出力とトルクは前後の合計で概算）',ft:'電気自動車（前後モーター）',sysAp:1,kg:200})
+,
+ hv({id:'lebfit',mk:'ホンダ',nm:'LEB（フィット e:HEV）',car:'フィット e:HEV',L:'1.496L',lay:'直列',cyl:4,ind:'e:HEV',ekw:78,mkw:90,kw:90,tq:253,G:8.4,etxt:'エンジン 78kW（106PS）/127N・m、走行用モーター 90kW/253N・m（主にモーターで走る）',ft:'e:HEV（直列4気筒1.5L＋走行用モーター）',sysAp:0,kg:170}),
+ hv({id:'lebfreed',mk:'ホンダ',nm:'LEB（フリード e:HEV）',car:'フリード e:HEV',L:'1.496L',lay:'直列',cyl:4,ind:'e:HEV',ekw:78,mkw:90,kw:90,tq:253,G:9.593,etxt:'エンジン 78kW（106PS）/127N・m、走行用モーター 90kW/253N・m（主にモーターで走る）',ft:'e:HEV（直列4気筒1.5L＋走行用モーター）',sysAp:0,kg:170}),
+ hv({id:'lecvez',mk:'ホンダ',nm:'LEC（ヴェゼル e:HEV）',car:'ヴェゼル e:HEV',L:'1.496L',lay:'直列',cyl:4,ind:'e:HEV',ekw:78,mkw:96,kw:96,tq:253,G:9.593,etxt:'エンジン 78kW（106PS）/127N・m、走行用モーター 96kW/253N・m（主にモーターで走る）',ft:'e:HEV（直列4気筒1.5L＋走行用モーター）',sysAp:0,kg:170}),
+ hv({id:'lfczrv',mk:'ホンダ',nm:'LFC-H4（ZR-V e:HEV）',car:'ZR-V e:HEV',L:'1.993L',lay:'直列',cyl:4,ind:'e:HEV',ekw:104,mkw:135,kw:135,tq:315,G:9.541,etxt:'エンジン 104kW（141PS）/182N・m、走行用モーター 135kW/315N・m（主にモーターで走る）',ft:'e:HEV（直列4気筒2.0L＋走行用モーター）',sysAp:0,kg:170}),
+ hv({id:'lfastep',mk:'ホンダ',nm:'LFA（ステップワゴン e:HEV）',car:'ステップワゴン e:HEV',L:'1.993L',lay:'直列',cyl:4,ind:'e:HEV',ekw:107,mkw:135,kw:135,tq:315,G:9.5,etxt:'エンジン 107kW（145PS）/175N・m、走行用モーター 135kW/315N・m（主にモーターで走る）',ft:'e:HEV（直列4気筒2.0L＋走行用モーター）',sysAp:0,kg:170}),
+ hv({id:'lfdacc',mk:'ホンダ',nm:'LFD（アコード e:HEV）',car:'アコード e:HEV',L:'1.993L',lay:'直列',cyl:4,ind:'e:HEV',ekw:108,mkw:135,kw:135,tq:335,G:8.684,etxt:'エンジン 108kW（147PS）/182N・m、走行用モーター 135kW/335N・m（主にモーターで走る）',ft:'e:HEV（直列4気筒2.0L＋走行用モーター）',sysAp:0,kg:170}),
+ {id:'l15d',yr:'2026年',lay:'直列',cyl:4,ind:'自然吸気',mk:'ホンダ',nm:'L15D',car:'WR-V',L:'1.496L',kw:87,ps:118,pr:6600,tq:142,t1:4300,t2:4300,kg:100},
+ hv({id:'em47n',mk:'日産',nm:'HR12DE＋EM47（ノート e-POWER）',car:'ノート',L:'1.198L',lay:'直列',cyl:3,ind:'e-POWER',ekw:60,mkw:85,kw:85,tq:280,G:7.388,etxt:'HR12DE 60kW（82PS）/103N・m は発電専用、走るのはモーターEM47 85kW/280N・m（減速比はオーラの値を流用した概算）',ft:'e-POWER（直列3気筒1.2L発電＋モーター駆動）',sysAp:0,kg:150}),
+ hv({id:'em47a',mk:'日産',nm:'HR12DE＋EM47（オーラ e-POWER）',car:'オーラ / オーラ NISMO',L:'1.198L',lay:'直列',cyl:3,ind:'e-POWER',ekw:60,mkw:100,kw:100,tq:300,G:7.388,etxt:'HR12DE 60kW（82PS）/103N・m は発電専用、走るのはモーターEM47 100kW/300N・m、減速比7.388',ft:'e-POWER（直列3気筒1.2L発電＋モーター駆動）',sysAp:0,kg:150}),
+ hv({id:'em47k',mk:'日産',nm:'HR12DE＋EM47（キックス e-POWER）',car:'キックス',L:'1.198L',lay:'直列',cyl:3,ind:'e-POWER',ekw:60,mkw:100,kw:100,tq:280,G:7.388,etxt:'HR12DE 60kW（82PS）/103N・m は発電専用、走るのはモーターEM47 100kW（136PS）/280N・m（減速比はオーラの値を流用した概算）',ft:'e-POWER（直列3気筒1.2L発電＋モーター駆動）',sysAp:0,kg:150}),
+ hv({id:'xtr4',mk:'日産',nm:'KR15DDT＋BM46＋MM48（e-4ORCE）',car:'エクストレイル',L:'1.497L',lay:'直列',cyl:3,ind:'e-POWER（可変圧縮比ターボ）',ekw:106,mkw:150,rkw:100,kw:200,tq:525,G:8,etxt:'KR15DDT 106kW（144PS）/250N・m は発電専用、前モーターBM46 150kW/330N・m、後モーターMM48 100kW/195N・m。システム出力は非公表のため 前＋後×0.5 の概算',ft:'e-POWER（直列3気筒1.5Lターボ発電＋前後モーター）',sysAp:1,kg:200}),
+ hv({id:'em57s',mk:'日産',nm:'HR14DDe＋EM57（セレナ e-POWER）',car:'セレナ',L:'1.433L',lay:'直列',cyl:3,ind:'e-POWER',ekw:72,mkw:120,kw:120,tq:315,G:8,etxt:'HR14DDe 72kW（98PS）/123N・m は発電専用、走るのはモーターEM57 120kW/315N・m（減速比は概算）',ft:'e-POWER（直列3気筒1.4L発電＋モーター駆動）',sysAp:0,kg:160}),
+ hv({id:'mm48s',bat:20,mk:'日産',nm:'MM48（サクラ）',car:'サクラ',L:'—',lay:'モーター',cyl:0,ind:'電気自動車',ekw:0,mkw:47,kw:47,tq:195,G:8.153,etxt:'モーターMM48 47kW（64PS）/195N・m、最終減速比8.153',ft:'電気自動車（前モーター）',sysAp:0,kg:60}),
+ hv({id:'am67',bat:66,mk:'日産',nm:'AM67（アリア 2WD）',car:'アリア B6',L:'—',lay:'モーター',cyl:0,ind:'電気自動車',ekw:0,mkw:160,kw:160,tq:300,G:9,etxt:'モーターAM67 160kW（218PS）/300N・m（減速比は概算）',ft:'電気自動車（前モーター）',sysAp:0,kg:100}),
+ hv({id:'am67n',bat:91,mk:'日産',nm:'AM67×2（アリア NISMO B9 e-4ORCE）',car:'アリア NISMO',L:'—',lay:'モーター',cyl:0,ind:'電気自動車',ekw:0,mkw:160,rkw:160,kw:320,tq:600,G:9,etxt:'前後モーターAM67 各160kW/300N・m、システム 320kW/600N・m（減速比は概算）',ft:'電気自動車（前後モーター）',sysAp:0,kg:200}),
+ hv({id:'ym52',bat:78,mk:'日産',nm:'YM52（リーフ B7）',car:'リーフ（3代目）',L:'—',lay:'モーター',cyl:0,ind:'電気自動車',ekw:0,mkw:160,kw:160,tq:355,G:8,etxt:'モーターYM52 160kW（218PS）/355N・m（減速比は概算）',ft:'電気自動車（前モーター）',sysAp:0,kg:90}),
+ {id:'br06',yr:'2024年',lay:'直列',cyl:3,ind:'自然吸気（マイルドハイブリッド）',mk:'日産',nm:'BR06-SM21',car:'ルークス / デイズ',L:'0.659L',kw:38,ps:52,pr:6400,tq:60,t1:3600,t2:3600,kg:70},
+ {id:'vr38n',yr:'2023年',lay:'V型',cyl:6,ind:'ツインターボ',mk:'日産',nm:'VR38DETT（NISMO）',car:'GT-R NISMO',L:'3.799L',kw:441,ps:600,pr:6800,tq:652,t1:3600,t2:5600,kg:260},
+ {id:'p5vprs',yr:'2025年',lay:'直列',cyl:4,ind:'自然吸気',mk:'マツダ',nm:'P5-VP[RS]',car:'ロードスター',L:'1.496L',kw:100,ps:136,pr:7000,tq:152,t1:4500,t2:4500,kg:105},
+ {id:'p5vps',yr:'2021年',lay:'直列',cyl:4,ind:'自然吸気',mk:'マツダ',nm:'P5-VPS',car:'MAZDA2',L:'1.496L',kw:81,ps:110,pr:6000,tq:141,t1:4000,t2:4000,kg:100},
+ {id:'s8dpts',yr:'2025年',lay:'直列',cyl:4,ind:'ターボ（ディーゼル）',mk:'マツダ',nm:'S8-DPTS',car:'MAZDA3 / CX-30',L:'1.756L',kw:95,ps:130,pr:4000,tq:270,t1:1600,t2:2600,kg:140},
+ {id:'pevps',yr:'2024年',lay:'直列',cyl:4,ind:'自然吸気',mk:'マツダ',nm:'PE-VPS',car:'CX-30 / MAZDA3',L:'1.997L',kw:115,ps:156,pr:6000,tq:199,t1:4000,t2:4000,kg:115},
+ {id:'pyrps',yr:'2025年',lay:'直列',cyl:4,ind:'自然吸気',mk:'マツダ',nm:'PY-RPS',car:'CX-5',L:'2.488L',kw:140,ps:190,pr:6000,tq:252,t1:4000,t2:4000,kg:125},
+ {id:'t3vpth',yr:'2024年',lay:'直列',cyl:6,ind:'ターボ（ディーゼル）＋48Vマイルドハイブリッド',mk:'マツダ',nm:'T3-VPTH',car:'CX-60 XD-HYBRID',L:'3.283L',kw:187,ps:254,pr:3750,tq:550,t1:1500,t2:2400,kg:220},
+ {id:'cb18',yr:'2022年',lay:'水平対向',cyl:4,ind:'ターボ',mk:'スバル',nm:'CB18',car:'フォレスター / レヴォーグ',L:'1.795L',kw:130,ps:177,pr:5600,tq:300,t1:1600,t2:3600,kg:125},
+ hv({id:'fb25hv',mk:'スバル',nm:'FB25＋MC2（S:HEV）',car:'クロストレック / フォレスター',L:'2.498L',lay:'水平対向',cyl:4,ekw:118,mkw:88,mtq:270,etq:209,rtq:0,G:8,etxt:'FB25 118kW（160PS）/209N・m、モーターMC2 88kW/270N・m（システム出力は非公表のため概算）',ft:'ストロングハイブリッド（水平対向4気筒2.5L＋モーター）',kg:200}),
+ hv({id:'solt',bat:74.7,mk:'スバル',nm:'ソルテラ 前後モーター',car:'ソルテラ ET-HS',L:'—',lay:'モーター',cyl:0,ind:'電気自動車',ekw:0,mkw:167,rkw:88,kw:252,tq:437,G:13.817,etxt:'システム 252kW/437N・m、前減速比13.817',ft:'電気自動車（前後モーター）',sysAp:0,kg:180}),
+ {id:'4n14',yr:'2026年',lay:'直列',cyl:4,ind:'ターボ（ディーゼル）',mk:'三菱',nm:'4N14',car:'デリカD:5',L:'2.267L',kw:107,ps:145,pr:3500,tq:380,t1:2000,t2:2000,kg:180},
+ {id:'br06t',yr:'2024年',lay:'直列',cyl:3,ind:'ターボ（マイルドハイブリッド）',mk:'三菱',nm:'BR06（ターボ）',car:'デリカミニ',L:'0.659L',kw:47,ps:64,pr:5600,tq:100,t1:2400,t2:4000,kg:75},
+ hv({id:'olphev',mk:'三菱',nm:'4B12＋S91＋YA1（PHEV）',car:'アウトランダーPHEV',L:'2.359L',lay:'直列',cyl:4,ind:'プラグインハイブリッド',ekw:98,mkw:85,rkw:100,kw:135,tq:450,G:9,etxt:'4B12 98kW/195N・m、前モーターS91 85kW/255N・m、後モーターYA1 100kW/195N・m。システム出力は非公表のため 前＋後×0.5 の概算',ft:'プラグインハイブリッド（直列4気筒2.4L＋前後モーター）',sysAp:1,kg:220}),
+ hv({id:'ecphev',mk:'三菱',nm:'4B12＋S61＋Y61（PHEV）',car:'エクリプスクロスPHEV',L:'2.359L',lay:'直列',cyl:4,ind:'プラグインハイブリッド',ekw:94,mkw:60,rkw:70,kw:95,tq:332,G:9,etxt:'4B12 94kW/199N・m、前モーターS61 60kW/137N・m、後モーターY61 70kW/195N・m。システム出力は非公表のため 前＋後×0.5 の概算',ft:'プラグインハイブリッド（直列4気筒2.4L＋前後モーター）',sysAp:1,kg:200}),
+ {id:'k14c',yr:'2025年',lay:'直列',cyl:4,ind:'ターボ',mk:'スズキ',nm:'K14C（ブースタージェット）',car:'スイフトスポーツ',L:'1.371L',kw:103,ps:140,pr:5500,tq:230,t1:3500,t2:3500,kg:95},
+ {id:'z12e',yr:'2024年',lay:'直列',cyl:3,ind:'自然吸気（マイルドハイブリッド）',mk:'スズキ',nm:'Z12E',car:'スイフト',L:'1.197L',kw:60,ps:82,pr:5700,tq:108,t1:4500,t2:4500,kg:80},
+ {id:'r06d',yr:'2024年',lay:'直列',cyl:3,ind:'自然吸気（マイルドハイブリッド）',mk:'スズキ',nm:'R06D',car:'スペーシア / ハスラー',L:'0.657L',kw:36,ps:49,pr:6500,tq:58,t1:5000,t2:5000,kg:65},
+ {id:'r06ana',yr:'2022年',lay:'直列',cyl:3,ind:'自然吸気',mk:'スズキ',nm:'R06A（自然吸気）',car:'アルト',L:'0.658L',kw:34,ps:46,pr:6500,tq:55,t1:4000,t2:4000,kg:65},
+ {id:'k15b',yr:'2025年',lay:'直列',cyl:4,ind:'自然吸気',mk:'スズキ',nm:'K15B',car:'ジムニーシエラ',L:'1.460L',kw:74,ps:101,pr:6000,tq:130,t1:4000,t2:4000,kg:95},
+ {id:'k15c',yr:'2024年',lay:'直列',cyl:4,ind:'自然吸気（マイルドハイブリッド）',mk:'スズキ',nm:'K15C',car:'フロンクス',L:'1.460L',kw:73,ps:99,pr:6000,tq:134,t1:4400,t2:4400,kg:95},
+ {id:'k12c',yr:'2024年',lay:'直列',cyl:4,ind:'自然吸気（マイルドハイブリッド）',mk:'スズキ',nm:'K12C',car:'ソリオ',L:'1.242L',kw:67,ps:91,pr:6000,tq:118,t1:4400,t2:4400,kg:85},
+ {id:'kfna',yr:'2024年',lay:'直列',cyl:3,ind:'自然吸気',mk:'ダイハツ',nm:'KF（自然吸気）',car:'ミライース',L:'0.658L',kw:36,ps:49,pr:6800,tq:57,t1:5200,t2:5200,kg:65},
+ {id:'p992gt3',yr:'2025年',lay:'水平対向',cyl:6,ind:'自然吸気',mk:'ポルシェ',nm:'4.0L 水平対向6気筒（911 GT3）',car:'911 GT3（992.2）',L:'3.996L',kw:375,ps:510,pr:8500,tq:450,t1:6300,t2:6300,kg:200},
+ hv({id:'taycan4s',bat:89,mk:'ポルシェ',nm:'タイカン 前後モーター',car:'タイカン 4S',L:'—',lay:'モーター',cyl:0,ind:'電気自動車',ekw:0,mkw:200,rkw:190,kw:390,tq:640,G:9,etxt:'システム 390kW（オーバーブースト時）/640N・m（減速比は概算）',ft:'電気自動車（前後モーター）',sysAp:0,kg:200}),
+ {id:'f163',yr:'2023年',lay:'V型',cyl:6,ind:'ツインターボ＋モーター（出力はシステム値）',mk:'フェラーリ',nm:'F163（296 GTB）',car:'296 GTB',L:'2.992L',kw:610,ps:830,pr:8000,tq:740,t1:6250,t2:6250,kg:200},
+ {id:'f140hd',yr:'2025年',lay:'V型',cyl:12,ind:'自然吸気',mk:'フェラーリ',nm:'F140HD（V12）',car:'12チリンドリ',L:'6.496L',kw:610,ps:830,pr:9250,tq:678,t1:7250,t2:7250,kg:240},
+ {id:'l545',yr:'2024年',lay:'V型',cyl:12,ind:'自然吸気＋3モーター（出力はシステム値）',mk:'ランボルギーニ',nm:'L545（V12）',car:'レヴエルト',L:'6.498L',kw:746,ps:1015,pr:9250,tq:725,t1:6750,t2:6750,kg:260},
+ {id:'v10sto',yr:'2021年',lay:'V型',cyl:10,ind:'自然吸気',mk:'ランボルギーニ',nm:'5.2L V10（ウラカン STO）',car:'ウラカン STO',L:'5.204L',kw:471,ps:640,pr:8000,tq:565,t1:6500,t2:6500,kg:220},
+ {id:'urusse',yr:'2025年',lay:'V型',cyl:8,ind:'ツインターボ＋モーター（出力・トルクはシステム値）',mk:'ランボルギーニ',nm:'4.0L V8（ウルス SE）',car:'ウルス SE',L:'3.996L',kw:588,ps:800,pr:6000,tq:950,t1:2250,t2:4500,kg:260},
+ {id:'m177am',yr:'2024年',lay:'V型',cyl:8,ind:'ツインターボ',mk:'アストンマーティン',nm:'4.0L V8（メルセデスAMG製）',car:'ヴァンテージ',L:'3.982L',kw:489,ps:665,pr:6000,tq:800,t1:2750,t2:6000,kg:210},
+ {id:'s58c',yr:'2025年',lay:'直列',cyl:6,ind:'ツインターボ',mk:'BMW',nm:'S58B30A（M3 コンペティション）',car:'M3 コンペティション',L:'2.993L',kw:390,ps:530,pr:6250,tq:650,t1:2750,t2:5730,kg:190},
+ {id:'s58m2',yr:'2025年',lay:'直列',cyl:6,ind:'ツインターボ',mk:'BMW',nm:'S58（M2）',car:'M2',L:'2.993L',kw:353,ps:480,pr:6250,tq:600,t1:2700,t2:5620,kg:190},
+ {id:'m177g',yr:'2024年',lay:'V型',cyl:8,ind:'ツインターボ（マイルドハイブリッド）',mk:'メルセデスAMG',nm:'M177（G63）',car:'G63',L:'3.982L',kw:430,ps:585,pr:6000,tq:850,t1:2500,t2:3500,kg:210},
+ {id:'lt6',yr:'2024年',lay:'V型',cyl:8,ind:'自然吸気（フラットプレーン）',mk:'シボレー',nm:'LT6',car:'コルベット Z06',L:'5.454L',kw:475,ps:646,pr:8550,tq:623,t1:6300,t2:6300,kg:200},
+ {id:'coyote',yr:'2016年',lay:'V型',cyl:8,ind:'自然吸気',mk:'フォード',nm:'5.0L V8（コヨーテ）',car:'マスタング GT',L:'4.951L',kw:325,ps:442,pr:6500,tq:542,t1:4250,t2:4250,kg:200},
+ {id:'gme',yr:'2024年',lay:'直列',cyl:4,ind:'ターボ',mk:'ジープ',nm:'2.0L 直4ターボ',car:'ラングラー ルビコン',L:'1.995L',kw:200,ps:272,pr:5250,tq:400,t1:3000,t2:3000,kg:150},
+ {id:'m139',yr:'2022年',lay:'直列',cyl:4,ind:'ターボ',mk:'メルセデスAMG',nm:'M139（A45 S）',car:'A45 S',L:'1.991L',kw:310,ps:421,pr:6750,tq:500,t1:5000,t2:5250,kg:160},
+ {id:'m254',yr:'2022年',lay:'直列',cyl:4,ind:'ターボ（マイルドハイブリッド）',mk:'メルセデス・ベンツ',nm:'M254（C200）',car:'C200',L:'1.496L',kw:135,ps:184,pr:5800,tq:280,t1:3000,t2:4000,kg:130},
+ hv({id:'tmy',bat:78.1,mk:'テスラ',nm:'モデルY 前後モーター',car:'モデルY ロングレンジAWD',L:'—',lay:'モーター',cyl:0,ind:'電気自動車',ekw:0,mkw:158,rkw:220,kw:378,tq:590,G:9,etxt:'前モーター（誘導）158kW/240N・m、後モーター（同期）220kW/350N・m。出力とトルクは前後を足した概算、減速比も概算',ft:'電気自動車（前後モーター）',sysAp:1,kg:180}),
+ hv({id:'i5n',bat:84,mk:'ヒョンデ',nm:'アイオニック5 N 前後モーター',car:'アイオニック5 N',L:'—',lay:'モーター',cyl:0,ind:'電気自動車',ekw:0,mkw:175,rkw:303,kw:478,tq:770,G:10,etxt:'システム 650PS（478kW）/770N・m（N Grin Boost作動時）、減速比は概算',ft:'電気自動車（前後モーター）',sysAp:0,kg:200}),
+ {id:'ea888r',yr:'2025年',lay:'直列',cyl:4,ind:'ターボ',mk:'フォルクスワーゲン',nm:'EA888（ゴルフR）',car:'ゴルフR',L:'1.984L',kw:245,ps:333,pr:5600,tq:420,t1:2100,t2:5500,kg:150},
+ {id:'dnwa',yr:'2025年',lay:'直列',cyl:5,ind:'ターボ',mk:'アウディ',nm:'2.5L 直列5気筒ターボ（RS 3）',car:'RS 3',L:'2.480L',kw:294,ps:400,pr:5600,tq:500,t1:2250,t2:5600,kg:180},
+ hv({id:'sealawd',bat:82.56,mk:'BYD',nm:'シール 前後モーター',car:'シール AWD',L:'—',lay:'モーター',cyl:0,ind:'電気自動車',ekw:0,mkw:160,rkw:230,kw:390,tq:670,G:9,etxt:'前モーター（誘導）160kW/310N・m、後モーター（同期）230kW/360N・m、システム390kW。トルクは前後を足した概算、減速比も概算',ft:'電気自動車（前後モーター）',sysAp:1,kg:180}),
+ {id:'l87',yr:'2025年',lay:'V型',cyl:8,ind:'自然吸気（OHV）',mk:'キャデラック',nm:'6.2L V8（L87）',car:'エスカレード',L:'6.2L',kw:306,ps:416,pr:5800,tq:624,t1:4000,t2:4000,kg:220},
+ {id:'c30a',yr:'1990年',lay:'V型',cyl:6,ind:'自然吸気（VTEC）',mk:'ホンダ',nm:'C30A',car:'NSX（NA1）',L:'2.977L',kw:206,ps:280,pr:7300,tq:294,t1:5400,t2:5400,kg:190},
+ {id:'krfe05',yr:'2005年',lay:'直列',cyl:3,ind:'自然吸気',mk:'トヨタ',nm:'1KR-FE（初代パッソ）',car:'パッソ（KGC10）',L:'0.996L',kw:52,ps:71,pr:6000,tq:94,t1:3600,t2:3600,kg:70},
+ {id:'2nzfe',yr:'2004年',lay:'直列',cyl:4,ind:'自然吸気',mk:'トヨタ',nm:'2NZ-FE',car:'ポルテ（NNP10）',L:'1.298L',kw:64,ps:87,pr:6000,tq:121,t1:4400,t2:4400,kg:90},
+ {id:'2azfe',yr:'2006年',lay:'直列',cyl:4,ind:'自然吸気',mk:'トヨタ',nm:'2AZ-FE',car:'エスティマ（ACR50）',L:'2.362L',kw:125,ps:170,pr:6000,tq:224,t1:4000,t2:4000,kg:125},
+ {id:'1azfse',yr:'2001年',lay:'直列',cyl:4,ind:'自然吸気（直噴D-4）',mk:'トヨタ',nm:'1AZ-FSE',car:'ヴォクシー（AZR60）',L:'1.998L',kw:112,ps:152,pr:6000,tq:200,t1:4000,t2:4000,kg:120},
+ {id:'3zr70',yr:'2007年',lay:'直列',cyl:4,ind:'自然吸気（バルブマチック）',mk:'トヨタ',nm:'3ZR-FAE（ZRR70）',car:'ヴォクシー（ZRR70）',L:'1.986L',kw:116,ps:158,pr:6200,tq:196,t1:4400,t2:4400,kg:115},
+ {id:'3zr80',yr:'2014年',lay:'直列',cyl:4,ind:'自然吸気（バルブマチック）',mk:'トヨタ',nm:'3ZR-FAE（ZRR80）',car:'ヴォクシー（ZRR80）',L:'1.986L',kw:112,ps:152,pr:6100,tq:193,t1:3800,t2:3800,kg:115},
+ {id:'rb26r33',yr:'1996年',lay:'直列',cyl:6,ind:'ツインターボ',mk:'日産',nm:'RB26DETT（R33）',car:'スカイラインGT-R（BCNR33）',L:'2.568L',kw:206,ps:280,pr:6800,tq:367.7,t1:4400,t2:4400,kg:260},
+ {id:'vq35de',yr:'2003年',lay:'V型',cyl:6,ind:'自然吸気',mk:'日産',nm:'VQ35DE',car:'スカイライン 350GT（V35）',L:'3.498L',kw:200,ps:272,pr:6000,tq:353,t1:4800,t2:4800,kg:170},
+ {id:'k20dc5',yr:'2001年',lay:'直列',cyl:4,ind:'自然吸気（i-VTEC）',mk:'ホンダ',nm:'K20A（インテグラ タイプR）',car:'インテグラ タイプR（DC5）',L:'1.998L',kw:162,ps:220,pr:8000,tq:206,t1:7000,t2:7000,kg:120},
+ {id:'k20fd2',yr:'2007年',lay:'直列',cyl:4,ind:'自然吸気（i-VTEC）',mk:'ホンダ',nm:'K20A（シビック タイプR FD2）',car:'シビック タイプR（FD2）',L:'1.998L',kw:165,ps:225,pr:8000,tq:215,t1:6100,t2:6100,kg:120},
+ {id:'e07a',yr:'1991年',lay:'直列',cyl:3,ind:'自然吸気（MTREC）',mk:'ホンダ',nm:'E07A',car:'ビート',L:'0.656L',kw:47,ps:64,pr:8100,tq:59.8,t1:7000,t2:7000,kg:65},
+ {id:'2zzge',yr:'2000年',lay:'直列',cyl:4,ind:'自然吸気（VVTL-i）',mk:'トヨタ',nm:'2ZZ-GE',car:'セリカ（ZZT231）',L:'1.795L',kw:147,ps:200,pr:7600,tq:188,t1:6800,t2:6800,kg:110},
+ {id:'3sgte',yr:'1992年',lay:'直列',cyl:4,ind:'ターボ',mk:'トヨタ',nm:'3S-GTE',car:'MR2（SW20）',L:'1.998L',kw:165,ps:225,pr:6000,tq:304,t1:3200,t2:3200,kg:145},
+ {id:'1mzfe',yr:'2003年',lay:'V型',cyl:6,ind:'自然吸気',mk:'トヨタ',nm:'1MZ-FE',car:'アルファード（初代）',L:'2.994L',kw:162,ps:220,pr:5800,tq:304,t1:4400,t2:4400,kg:165},
+ {id:'m840t',yr:'2023年',lay:'V型',cyl:8,ind:'ツインターボ',mk:'マクラーレン',nm:'M840T（4.0L V8）',car:'750S',L:'3.994L',kw:552,ps:750,pr:7500,tq:800,t1:5500,t2:5500,kg:200},
+ {id:'gt4rs',yr:'2022年',lay:'水平対向',cyl:6,ind:'自然吸気',mk:'ポルシェ',nm:'4.0L 水平対向6気筒（GT4 RS）',car:'718ケイマン GT4 RS',L:'3.996L',kw:368,ps:500,pr:8400,tq:450,t1:6750,t2:6750,kg:200},
+ {id:'b47',yr:'2022年',lay:'直列',cyl:4,ind:'ターボ（ディーゼル）',mk:'BMW',nm:'B47（2.0Lディーゼル）',car:'320d',L:'1.995L',kw:140,ps:190,pr:4000,tq:400,t1:1750,t2:2500,kg:160},
+ {id:'m256',yr:'2024年',lay:'直列',cyl:6,ind:'ターボ＋電動スーパーチャージャー（マイルドハイブリッド）',mk:'メルセデスAMG',nm:'M256（GT53）',car:'GT53 4MATIC+',L:'2.996L',kw:320,ps:435,pr:6100,tq:520,t1:1800,t2:5800,kg:190},
+ hv({id:'jcwe',bat:54.2,mk:'ミニ',nm:'JCW E モーター',car:'ジョンクーパーワークス E',L:'—',lay:'モーター',cyl:0,ind:'電気自動車',ekw:0,mkw:190,kw:190,tq:350,G:9,etxt:'モーター 190kW（Eブースト時）/350N・m（減速比は概算）',ft:'電気自動車（前モーター）',sysAp:0,kg:90}),
+ {id:'fire1',yr:'2026年',lay:'直列',cyl:3,ind:'自然吸気（マイルドハイブリッド）',mk:'フィアット',nm:'1.0L 直3（500 ハイブリッド）',car:'500 トリノ ハイブリッド',L:'0.999L',kw:47.8,ps:65,pr:5000,tq:92,t1:3500,t2:3500,kg:80},
+ {id:'b420',yr:'2025年',lay:'直列',cyl:4,ind:'ターボ（マイルドハイブリッド）',mk:'ボルボ',nm:'B420（B5）',car:'XC60 B5',L:'1.968L',kw:184,ps:250,pr:5400,tq:360,t1:2000,t2:4500,kg:150},
+ hv({id:'nhw20hv',mk:'トヨタ',nm:'1NZ-FXE＋モーター（2代目プリウス）',car:'プリウス（NHW20）',L:'1.496L',lay:'直列',cyl:4,yr:'2003年',ekw:57,mkw:50,mtq:400,etq:115,rtq:0,G:4.113,etxt:'1NZ-FXE 57kW（77PS）/115N・m、モーター 50kW/400N・m（システム出力は概算、減速比も概算）',ft:'ハイブリッド（直列4気筒1.5L＋モーター）',kg:160}),
+ hv({id:'zvw30hv',mk:'トヨタ',nm:'2ZR-FXE＋モーター（3代目プリウス）',car:'プリウス（ZVW30）',L:'1.797L',lay:'直列',cyl:4,yr:'2009年',ekw:73,mkw:60,mtq:207,etq:142,rtq:0,etxt:'2ZR-FXE 73kW（99PS）/142N・m、モーター 60kW/207N・m（システム出力は概算）',ft:'ハイブリッド（直列4気筒1.8L＋モーター）',kg:160}),
+ {id:'1hdt',yr:'1996年',lay:'直列',cyl:6,ind:'ターボ（ディーゼル）',mk:'トヨタ',nm:'1HD-T',car:'ランドクルーザー80',L:'4.163L',kw:121,ps:165,pr:3600,tq:363,t1:2000,t2:2000,kg:300},
+ {id:'6g74',yr:'2004年',lay:'V型',cyl:6,ind:'自然吸気（GDI）',mk:'三菱',nm:'6G74（GDI）',car:'パジェロ（V75W）',L:'3.497L',kw:162,ps:220,pr:5500,tq:348,t1:3750,t2:3750,kg:190},
+ {id:'1zzfe',yr:'2000年',lay:'直列',cyl:4,ind:'自然吸気',mk:'トヨタ',nm:'1ZZ-FE',car:'カローラ（E120）',L:'1.794L',kw:100,ps:136,pr:6000,tq:171,t1:4200,t2:4200,kg:105},
+ {id:'ej20gc8',yr:'1999年',lay:'水平対向',cyl:4,ind:'ターボ',mk:'スバル',nm:'EJ20（GC8 STI）',car:'インプレッサ WRX STI（GC8）',L:'1.994L',kw:206,ps:280,pr:6500,tq:353,t1:4000,t2:4000,kg:150},
+ {id:'b16a',yr:'1991年',lay:'直列',cyl:4,ind:'自然吸気（VTEC）',mk:'ホンダ',nm:'B16A',car:'シビック SiR・II（EG6）',L:'1.595L',kw:114,ps:155,pr:7300,tq:153,t1:6500,t2:6500,kg:110},
+ {id:'cayte',yr:'2024年',lay:'V型',cyl:8,ind:'ツインターボ＋モーター（出力・トルクはシステム値）',mk:'ポルシェ',nm:'4.0L V8（カイエン ターボ E-ハイブリッド）',car:'カイエン ターボ E-ハイブリッド',L:'3.996L',kw:544,ps:739,pr:6000,tq:950,t1:900,t2:5130,kg:280},
+ {id:'m176',yr:'2023年',lay:'V型',cyl:8,ind:'ツインターボ（マイルドハイブリッド）',mk:'メルセデス・ベンツ',nm:'M176（S580）',car:'S580',L:'3.982L',kw:370,ps:503,pr:5500,tq:700,t1:2000,t2:4500,kg:210},
+ {id:'v10r8',yr:'2022年',lay:'V型',cyl:10,ind:'自然吸気',mk:'アウディ',nm:'5.2L V10（R8 V10 パフォーマンス）',car:'R8 V10 パフォーマンス',L:'5.204L',kw:456,ps:620,pr:8000,tq:580,t1:6600,t2:6600,kg:220},
+ hv({id:'tm3',bat:64,mk:'テスラ',nm:'モデル3 後モーター',car:'モデル3 RWD',L:'—',lay:'モーター',cyl:0,ind:'電気自動車',ekw:0,mkw:208,kw:208,tq:350,G:9,etxt:'後モーター 208kW（283PS）/350N・m（減速比は概算）',ft:'電気自動車（後モーター）',sysAp:0,kg:90}),
+ {id:'m5p',yr:'2020年',lay:'直列',cyl:4,ind:'ターボ',mk:'ルノー',nm:'M5P（1.8L ターボ）',car:'メガーヌ R.S. トロフィー',L:'1.798L',kw:221,ps:300,pr:6000,tq:420,t1:3200,t2:3200,kg:140},
+ {id:'s68m5',yr:'2025年',lay:'V型',cyl:8,ind:'ツインターボ＋モーター（出力・トルクはシステム値）',mk:'BMW',nm:'S68（M5）',car:'M5（G90）',L:'4.395L',kw:535,ps:727,pr:6000,tq:1000,t1:1800,t2:5400,kg:280},
+ {id:'4g63e4',yr:'1996年',lay:'直列',cyl:4,ind:'ターボ',mk:'三菱',nm:'4G63（エボIV）',car:'ランサーエボリューションIV',L:'1.997L',kw:206,ps:280,pr:6500,tq:353,t1:3000,t2:3000,kg:165},
+ {id:'vq35z33',yr:'2002年',lay:'V型',cyl:6,ind:'自然吸気',mk:'日産',nm:'VQ35DE（Z33）',car:'フェアレディZ（Z33）',L:'3.498L',kw:206,ps:280,pr:6200,tq:363,t1:4800,t2:4800,kg:170},
+ {id:'13bmsp',yr:'2004年',lay:'ロータリー',cyl:2,ind:'自然吸気（RENESIS）',mk:'マツダ',nm:'13B-MSP（ロータリー）',car:'RX-8 タイプS',L:'1.308L',kw:184,ps:250,pr:8500,tq:216,t1:5500,t2:5500,kg:120},
+ {id:'2tzfze',yr:'1996年',lay:'直列',cyl:4,ind:'スーパーチャージャー',mk:'トヨタ',nm:'2TZ-FZE',car:'エスティマ（初代）',L:'2.438L',kw:118,ps:160,pr:5000,tq:257.9,t1:3600,t2:3600,kg:150},
+ hv({id:'crownhv',mk:'トヨタ',nm:'A25A-FXS（クラウン セダン）',car:'クラウン セダン Z',L:'2.487L',lay:'直列',cyl:4,yr:'2024年',ekw:136,mkw:132,kw:180,mtq:300,etq:225,rtq:0,G:8,etxt:'A25A-FXS 136kW（185PS）/225N・m、モーター132kW/300N・m、システム180kW（245PS）。減速比は概算',ft:'ハイブリッド（直列4気筒2.5L＋モーター、後輪駆動）',sysAp:0,kg:190}),
+ {id:'1gdftv',yr:'2023年',lay:'直列',cyl:4,ind:'ターボ（ディーゼル）',mk:'トヨタ',nm:'1GD-FTV',car:'ランドクルーザー70',L:'2.754L',kw:150,ps:204,pr:3400,tq:500,t1:1600,t2:2800,kg:200},
+ hv({id:'lfcpre',mk:'ホンダ',nm:'LFC（プレリュード e:HEV）',car:'プレリュード',L:'1.993L',lay:'直列',cyl:4,yr:'2025年',ind:'e:HEV',ekw:104,mkw:135,kw:135,tq:315,G:8.5,etxt:'エンジン 104kW（141PS）/182N・m、走行用モーター 135kW/315N・m（主にモーターで走る、減速比は概算）',ft:'e:HEV（直列4気筒2.0L＋走行用モーター）',sysAp:0,kg:170}),
+ hv({id:'lfccrv',mk:'ホンダ',nm:'LFC（CR-V e:HEV）',car:'CR-V e:HEV',L:'1.993L',lay:'直列',cyl:4,yr:'2025年',ind:'e:HEV',ekw:109,mkw:135,kw:135,tq:335,G:9,etxt:'エンジン 109kW（148PS）/183N・m、走行用モーター 135kW/335N・m（主にモーターで走る、減速比は概算）',ft:'e:HEV（直列4気筒2.0L＋走行用モーター）',sysAp:0,kg:170}),
+ {id:'f154am',yr:'2025年',lay:'V型',cyl:8,ind:'ツインターボ',mk:'フェラーリ',nm:'F154（3.9L V8）',car:'アマルフィ',L:'3.855L',kw:471,ps:640,pr:7500,tq:760,t1:3000,t2:5750,kg:200},
+ {id:'n74rr',yr:'2025年',lay:'V型',cyl:12,ind:'ツインターボ',mk:'ロールス・ロイス',nm:'6.75L V12',car:'ゴースト',L:'6.75L',kw:420,ps:571,pr:5500,tq:850,t1:1600,t2:4250,kg:300},
+ {id:'bentv8',yr:'2025年',lay:'V型',cyl:8,ind:'ツインターボ＋モーター（出力・トルクはシステム値）',mk:'ベントレー',nm:'4.0L V8 ハイブリッド',car:'コンチネンタルGT S',L:'3.996L',kw:500,ps:680,pr:6250,tq:930,t1:2300,t2:4500,kg:280},
+ {id:'nettuno',yr:'2023年',lay:'V型',cyl:6,ind:'ツインターボ',mk:'マセラティ',nm:'ネットゥーノ（3.0L V6）',car:'MC20',L:'3.0L',kw:463,ps:630,pr:7500,tq:730,t1:3000,t2:5750,kg:180},
+ {id:'a690t',yr:'2024年',lay:'V型',cyl:6,ind:'ツインターボ',mk:'アルファロメオ',nm:'2.9L V6（690T）',car:'ジュリア クアドリフォリオ',L:'2.891L',kw:382,ps:520,pr:6500,tq:600,t1:2500,t2:2500,kg:180},
+ {id:'ea888p',yr:'2024年',lay:'直列',cyl:4,ind:'ターボ',mk:'フォルクスワーゲン',nm:'EA888（ポロGTI）',car:'ポロ GTI',L:'1.984L',kw:152,ps:207,pr:6000,tq:320,t1:1500,t2:4500,kg:150},
+ {id:'eb2',yr:'2021年',lay:'直列',cyl:3,ind:'ターボ',mk:'プジョー',nm:'EB2（1.2L ピュアテック）',car:'208',L:'1.199L',kw:74,ps:100,pr:5500,tq:205,t1:1750,t2:1750,kg:90},
+ hv({id:'i4m',bat:83.9,mk:'BMW',nm:'i4 M50 前後モーター',car:'i4 M50',L:'—',lay:'モーター',cyl:0,ind:'電気自動車',ekw:0,mkw:190,rkw:230,kw:400,tq:795,G:9,etxt:'前モーター 190kW/365N・m、後モーター 230kW/430N・m、システム544PS（400kW）。トルクは前後を足した概算、減速比も概算',ft:'電気自動車（前後モーター）',sysAp:1,kg:200}),
+ {id:'3uzfe',yr:'2004年',lay:'V型',cyl:8,ind:'自然吸気',mk:'トヨタ',nm:'3UZ-FE',car:'セルシオ（UCF30）',L:'4.292L',kw:206,ps:280,pr:5600,tq:430,t1:3400,t2:3400,kg:200},
+ {id:'hr15de',yr:'2016年',lay:'直列',cyl:4,ind:'自然吸気',mk:'日産',nm:'HR15DE',car:'キューブ（Z12）',L:'1.498L',kw:82,ps:111,pr:6000,tq:148,t1:4000,t2:4000,kg:95},
+ {id:'cr12de',yr:'2002年',lay:'直列',cyl:4,ind:'自然吸気',mk:'日産',nm:'CR12DE',car:'マーチ（K12）',L:'1.240L',kw:66,ps:90,pr:5600,tq:121,t1:4000,t2:4000,kg:90},
+ {id:'k6ana',yr:'2003年',lay:'直列',cyl:3,ind:'ターボ（60PS仕様）',mk:'スズキ',nm:'K6A（60PS）',car:'ワゴンR（MH21S）',L:'0.658L',kw:44,ps:60,pr:6000,tq:83,t1:3000,t2:3000,kg:65},
+ {id:'k24ody',yr:'2005年',lay:'直列',cyl:4,ind:'自然吸気（i-VTEC）',mk:'ホンダ',nm:'K24A（オデッセイ アブソルート）',car:'オデッセイ（RB1）',L:'2.354L',kw:147,ps:200,pr:6800,tq:232,t1:4500,t2:4500,kg:130},
+{id:'sr20d13',yr:'1992年',lay:'直列',cyl:4,ind:'ターボ',mk:'日産',nm:'SR20DET（180SX）',car:'180SX（RPS13）',L:'2.0L',kw:151,ps:205,pr:6000,tq:274.6,t1:4000,t2:4000,kg:140},
+ {id:'gto6',yr:'1990年代',lay:'V型',cyl:6,ind:'ツインターボ',mk:'三菱',nm:'3.0L V6ツインターボ（GTO）',car:'GTO ツインターボ（Z16A）',L:'2.972L',kw:206,ps:280,pr:6000,tq:416.8,t1:2500,t2:2500,kg:210},
+ {id:'jbdet',yr:'2004年',lay:'直列',cyl:4,ind:'ターボ',mk:'ダイハツ',nm:'JB-DET',car:'コペン（L880K）',L:'0.66L',kw:47,ps:64,pr:6000,tq:110,t1:3200,t2:3200,kg:75},
+ {id:'1zzmrs',yr:'2005年',lay:'直列',cyl:4,ind:'自然吸気',mk:'トヨタ',nm:'1ZZ-FE（MR-S）',car:'MR-S（ZZW30）',L:'1.8L',kw:103,ps:140,pr:6400,tq:171,t1:4400,t2:4400,kg:105},
+ {id:'ej20be5',yr:'1998年',lay:'水平対向',cyl:4,ind:'ツインターボ',mk:'スバル',nm:'EJ20（レガシィ ツインターボ）',car:'レガシィB4 RSK（BE5）',L:'2.0L',kw:206,ps:280,pr:6500,tq:343.2,t1:5000,t2:5000,kg:150},
+ {id:'vq35e51',yr:'2007年',lay:'V型',cyl:6,ind:'自然吸気',mk:'日産',nm:'VQ35DE（エルグランド E51）',car:'エルグランド（E51）',L:'3.5L',kw:177,ps:240,pr:6000,tq:353,t1:3200,t2:3200,kg:165},
+ {id:'3sge',yr:'2002年',lay:'直列',cyl:4,ind:'自然吸気',mk:'トヨタ',nm:'3S-GE（アルテッツァ）',car:'アルテッツァ RS200（SXE10）',L:'1.998L',kw:154,ps:210,pr:7600,tq:216,t1:6400,t2:6400,kg:135},
+ {id:'2jzari',yr:'1997年',lay:'直列',cyl:6,ind:'ツインターボ',mk:'トヨタ',nm:'2JZ-GTE（アリスト）',car:'アリスト V300（JZS161）',L:'3.0L',kw:206,ps:280,pr:5600,tq:451.1,t1:3600,t2:3600,kg:230},
+ {id:'1nzvitz',yr:'2004年',lay:'直列',cyl:4,ind:'自然吸気',mk:'トヨタ',nm:'1NZ-FE（ヴィッツ RS）',car:'ヴィッツ RS（NCP13）',L:'1.5L',kw:80,ps:109,pr:6000,tq:141,t1:4200,t2:4200,kg:95},
+ {id:'f6a',yr:'1990年代',lay:'直列',cyl:3,ind:'ターボ（60PS仕様）',mk:'スズキ',nm:'F6A（アルトワークス）',car:'アルトワークス リミテッド（HA12S）',L:'0.657L',kw:44,ps:60,pr:6000,tq:83,t1:4000,t2:4000,kg:65}
+].map(e=>e.bat?Object.assign(e,{mkg:e.kg,kg:e.kg+Math.round(e.bat/.16)}):e).sort((a,b)=>b.ps-a.ps||b.tq-a.tq);
+const GB=[
+ {id:'nboxcvt',yr:'2023年〜',nm:'CVT（変速比は概算）',car:'ホンダ N-BOX',cvt:1,lo:15,hi:4.2,eta:.85,sh:0},
+ {id:'gr86mt',yr:'2026年',nm:'6速MT',car:'トヨタ GR86',r:[3.626,2.189,1.541,1.213,1.000,.767],fd:4.100,eta:.9,sh:.3},
+ {id:'gr86at',yr:'2026年',nm:'6速AT',car:'トヨタ GR86',r:[3.538,2.060,1.405,1.000,.713,.582],fd:3.909,eta:.87,sh:.15},
+ {id:'ctrmt',yr:'2022年〜',nm:'6速MT',car:'ホンダ シビック タイプR（FL5）',r:[3.625,2.115,1.529,1.125,.911,.734],fd:3.842,eta:.9,sh:.3},
+ {id:'zmt',yr:'2024年',nm:'6速MT',car:'日産 フェアレディZ（RZ34）',r:[3.794,2.324,1.624,1.271,1.000,.794],fd:3.538,eta:.9,sh:.3},
+ {id:'z9at',yr:'2024年',nm:'9M-ATx 9速AT',car:'日産 フェアレディZ（RZ34）',r:[5.425,3.263,2.249,1.649,1.221,1.000,.861,.713,.596],fd:3.133,eta:.87,sh:.12},
+ {id:'supramt',yr:'2024年',nm:'6速MT',car:'トヨタ GRスープラ RZ',r:[4.110,2.315,1.542,1.179,1.000,.846],fd:3.462,eta:.9,sh:.3},
+ {id:'supraat',yr:'2024年',nm:'8速AT',car:'トヨタ GRスープラ RZ',r:[5.250,3.360,2.172,1.720,1.316,1.000,.822,.640],fd:3.154,eta:.87,sh:.12},
+ {id:'s2kmt',yr:'2003年',nm:'6速MT',car:'ホンダ S2000（AP1・2003年）',r:[3.133,2.045,1.481,1.161,.970,.810],fd:4.100,eta:.9,sh:.25},
+ {id:'grymt',yr:'2025年',nm:'6速MT（iMT）',car:'トヨタ GRヤリス RZ',r:[3.538,2.238,1.535,1.162,1.081,.902],fd:3.941,fdTxt:'3.941（1〜4速）／3.350（5・6速）',ov:[3.538*3.941,2.238*3.941,1.535*3.941,1.162*3.941,1.081*3.350,.902*3.350],eta:.87,sh:.3},
+ {id:'eunit',yr:'—',nm:'パワーユニット一体の駆動（減速比は概算）',car:'ハイブリッド・電動車',r:[1],fd:8.0,eta:.9,sh:0,el:1,ap:1},
+ {id:'yariscvt',yr:'2026年',nm:'Super CVT-i',car:'トヨタ ヤリス（ガソリン）',cvt:1,lo:2.562*5.649,hi:.392*5.649,eta:.86,sh:0,rng:'2.562〜0.392（最終5.649）'},
+ {id:'yxcvt',yr:'2026年',nm:'Direct Shift-CVT',car:'トヨタ ヤリスクロス（ガソリン）',cvt:1,lo:3.362*4.304,hi:.447*4.304,eta:.86,sh:0,rng:'発進ギヤ3.362・無段2.236〜0.447（最終4.304）'},
+ {id:'siecvt',yr:'2026年',nm:'Direct Shift-CVT',car:'トヨタ シエンタ（ガソリン）',cvt:1,lo:3.362*4.553,hi:.447*4.553,eta:.86,sh:0,rng:'発進ギヤ3.362・無段2.236〜0.447（最終4.553）'},
+ {id:'roomyt',yr:'2026年',nm:'CVT',car:'トヨタ ルーミー（ターボ）',cvt:1,lo:2.386*5.079,hi:.426*5.079,eta:.85,sh:0,rng:'2.386〜0.426（最終5.079）'},
+ {id:'roomyna',yr:'2026年',nm:'CVT',car:'トヨタ ルーミー（自然吸気）',cvt:1,lo:3.327*5.105,hi:.628*5.105,eta:.85,sh:0,rng:'3.327〜0.628（最終5.105）'},
+ {id:'raizecvt',yr:'2026年',nm:'CVT（最終減速比は推定）',car:'トヨタ ライズ（1.2L）',cvt:1,lo:2.8*5.105,hi:.425*5.105,eta:.85,sh:0,rng:'2.800〜0.425（最終5.105と推定）',ap:1},
+ {id:'lc250d',yr:'2026年',nm:'Direct Shift-8AT',car:'トヨタ ランドクルーザー250（ディーゼル）',r:[4.413,2.808,1.950,1.511,1.274,1.000,.793,.651],fd:3.583,eta:.86,sh:.12},
+ {id:'lc250g',yr:'2026年',nm:'6 Super ECT（6速AT）',car:'トヨタ ランドクルーザー250（ガソリン）',r:[3.600,2.090,1.488,1.000,.687,.580],fd:4.777,eta:.86,sh:.15},
+ {id:'vel8at',yr:'2026年',nm:'Direct Shift-8AT（2〜7速は概算）',car:'トヨタ ヴェルファイア（ターボ）',r:Array.from({length:8},(_,i)=>5.519*Math.pow(.673/5.519,i/7)),fd:3.329,eta:.87,sh:.12,ap:1},
+ {id:'grcmt',yr:'2025年',nm:'6速MT',car:'トヨタ GRカローラ RZ',r:[3.538,2.238,1.535,1.162,1.081,.902],fd:4.058,fdTxt:'4.058（1〜4速）／3.450（5・6速）',ov:[3.538*4.058,2.238*4.058,1.535*4.058,1.162*4.058,1.081*3.450,.902*3.450],eta:.87,sh:.3},
+ {id:'grcat',yr:'2025年',nm:'GR-DAT 8速AT',car:'トヨタ GRカローラ RZ',r:[4.435,2.809,1.933,1.497,1.266,1.000,.793,.650],fd:3.329,eta:.87,sh:.1},
+ {id:'rx8at',yr:'2026年',nm:'Direct Shift-8AT',car:'レクサス RX350',r:[5.519,3.184,2.050,1.491,1.234,1.000,.800,.673],fd:3.329,eta:.87,sh:.12},
+ {id:'rcf8',yr:'2026年',nm:'8速SPDS',car:'レクサス RC F',r:[4.596,2.724,1.863,1.464,1.231,1.000,.824,.685],fd:3.133,eta:.88,sh:.1},
+ {id:'wrvcvt',yr:'2026年',nm:'CVT',car:'ホンダ WR-V',cvt:1,lo:2.706*5.436,hi:.408*5.436,eta:.86,sh:0,rng:'2.706〜0.408（減速比5.436）'},
+ {id:'nonemt',yr:'2023年〜',nm:'6速MT（最終減速比は概算）',car:'ホンダ N-ONE RS',r:[3.571,2.227,1.529,1.150,.869,.686],fd:4.6,eta:.9,sh:.3,ap:1},
+ {id:'nwgnt',yr:'2026年',nm:'CVT（最終減速比は概算）',car:'ホンダ N-WGN カスタム ターボ',cvt:1,lo:3.152*4.3,hi:.577*4.3,eta:.85,sh:0,rng:'3.152〜0.577（最終は概算4.3）',ap:1},
+ {id:'nwgnna',yr:'2026年',nm:'CVT',car:'ホンダ N-WGN',cvt:1,lo:3.680*4.318,hi:.674*4.318,eta:.85,sh:0,rng:'3.680〜0.674（最終4.318）'},
+ {id:'copenmt',yr:'2025年',nm:'5速MT',car:'ダイハツ コペン GR SPORT',r:[3.181,1.842,1.250,.916,.750],fd:5.545,eta:.9,sh:.3},
+ {id:'skyat_400',yr:'2023年',nm:'7M-ATx 7速AT（最終3.133）',car:'日産 スカイライン 400R',r:[4.783,3.102,1.984,1.371,1.000,.870,.775],fd:3.133,eta:.87,sh:.12},
+ {id:'skyat_gt',yr:'2023年',nm:'7M-ATx 7速AT（最終2.937）',car:'日産 スカイライン GT',r:[4.783,3.102,1.984,1.371,1.000,.870,.775],fd:2.937,eta:.87,sh:.12},
+ {id:'wrxcvt',yr:'2024年〜',nm:'スバルパフォーマンストランスミッション（CVT）',car:'スバル WRX S4',cvt:1,lo:3.490*4.444,hi:.505*4.444,eta:.86,sh:0,rng:'3.490〜0.505（最終4.444）'},
+ {id:'jimnymt',yr:'現行',nm:'5速MT＋副変速機',car:'スズキ ジムニー',r:[5.809,3.433,2.171,1.354,1.000],fd:3.818,fdTxt:'3.818（副変速機 高速1.320）',ov:[5.809,3.433,2.171,1.354,1.000].map(x=>x*3.818*1.32),eta:.85,sh:.35},
+ {id:'lc10at',yr:'2021年〜',nm:'Direct Shift-10AT',car:'トヨタ ランドクルーザー（300系）',r:[4.923,3.257,2.349,1.944,1.532,1.193,1.000,.801,.661,.613],fd:3.307,eta:.86,sh:.12},
+ {id:'ek9mt',yr:'1997年',nm:'5速MT',car:'ホンダ シビック タイプR（EK9）',r:[3.230,2.105,1.458,1.107,.848],fd:4.400,eta:.9,sh:.25},
+ {id:'alphcvt',yr:'2026年',nm:'Super CVT-i（最終減速比は概算）',car:'トヨタ アルファード',cvt:1,lo:2.517*5.5,hi:.39*5.5,eta:.85,sh:0,rng:'2.517〜0.390（最終は概算5.5）',ap:1},
+ {id:'serenacvt',yr:'2022年',nm:'CVT（変速比は概算）',car:'日産 セレナ',cvt:1,lo:14,hi:2.3,eta:.85,sh:0,ap:1},
+ {id:'jzxmt',yr:'1998年',nm:'5速MT（変速比は概算）',car:'トヨタ マークII ツアラーV',r:[3.25,1.96,1.31,1.0,.8],fd:3.9,eta:.9,sh:.3,ap:1},
+ {id:'ae86mt',yr:'1983年',nm:'5速MT（変速比は概算）',car:'トヨタ スプリンタートレノ（AE86）',r:[3.59,2.02,1.38,1.0,.86],fd:4.3,eta:.9,sh:.3,ap:1},
+ {id:'r32mt',yr:'1989年',nm:'5速MT（変速比は概算）',car:'日産 スカイラインGT-R（BNR32）',r:[3.21,1.93,1.30,1.0,.75],fd:4.11,eta:.88,sh:.3,ap:1},
+ {id:'civicmt',yr:'2025年',nm:'6速MT（変速比は概算）',car:'ホンダ シビック RS',r:[3.62,2.12,1.53,1.13,.91,.73],fd:4.1,eta:.9,sh:.3,ap:1},
+ {id:'pdk8',yr:'2025年',nm:'8速PDK（変速比は概算）',car:'ポルシェ 911 カレラ',r:[4.9,3.2,2.2,1.6,1.2,.95,.78,.64],fd:3.3,eta:.9,sh:.08,ap:1},
+ {id:'dsg7',yr:'2022年',nm:'7速DSG（変速比は概算）',car:'フォルクスワーゲン ゴルフ GTI',r:[3.4,2.3,1.6,1.15,.9,.75,.62],fd:4.0,eta:.9,sh:.08,ap:1},
+ {id:'gtrdct',yr:'2023年',nm:'GR6型 6速DCT',car:'日産 GT-R（R35）',r:[4.056,2.301,1.595,1.248,1.001,.796],fd:3.700,eta:.9,sh:.1},
+ {id:'rooxcvt',yr:'2024年',nm:'CVT（変速比は概算）',car:'日産 ルークス',cvt:1,lo:16,hi:2.9,eta:.85,sh:0,ap:1},
+ {id:'ndmt',yr:'2025年',nm:'6速MT（各段は概算、最終減速比2.866は資料値）',car:'マツダ ロードスター（ND）',r:[5.087,2.991,2.035,1.594,1.286,1.000],fd:2.866,eta:.9,sh:.25,ap:1},
+ {id:'mz6at',yr:'2024年',nm:'SKYACTIV-DRIVE 6EC-AT（変速比は概算）',car:'マツダ CX-30 / CX-5 / MAZDA2',r:[3.552,2.022,1.452,1.000,.708,.599],fd:4.0,eta:.87,sh:.2,ap:1},
+ {id:'mz6atd',yr:'2025年',nm:'SKYACTIV-DRIVE 6速AT（各段は概算、最終減速比4.095は資料値）',car:'マツダ MAZDA3 XD',r:[3.552,2.022,1.452,1.000,.708,.599],fd:4.095,eta:.87,sh:.2,ap:1},
+ {id:'mz8at',yr:'2024年',nm:'SKYACTIV-DRIVE 8速AT（変速比は概算）',car:'マツダ CX-60',r:[5.0,3.2,2.1,1.6,1.25,1.0,.8,.65],fd:3.5,eta:.88,sh:.15,ap:1},
+ {id:'brzmt',yr:'2025年',nm:'6速MT',car:'スバル BRZ',r:[3.626,2.189,1.541,1.213,1.000,.767],fd:4.100,eta:.9,sh:.3},
+ {id:'cb18cvt',yr:'2022年',nm:'リニアトロニック（CVT）',car:'スバル フォレスター / レヴォーグ（1.8L）',cvt:1,lo:4.066*4.379,hi:.503*4.379,eta:.85,sh:0,rng:'4.066〜0.503（最終4.379）'},
+ {id:'d5at',yr:'2026年',nm:'8速AT（各段は概算、最終減速比3.075は資料値）',car:'三菱 デリカD:5',r:[5.25,3.029,1.95,1.457,1.221,1.0,.809,.673],fd:3.075,eta:.87,sh:.2,ap:1},
+ {id:'swsmt',yr:'2017年〜',nm:'6速MT',car:'スズキ スイフトスポーツ（ZC33S）',r:[3.615,2.047,1.518,1.156,.918,.794],fd:3.944,eta:.9,sh:.25},
+ {id:'swcvt',yr:'2024年',nm:'CVT（変速比は概算）',car:'スズキ スイフト / ソリオ',cvt:1,lo:15,hi:2.6,eta:.85,sh:0,ap:1},
+ {id:'szcvt',yr:'2024年',nm:'CVT（変速比は概算）',car:'スズキ スペーシア / ハスラー / アルト',cvt:1,lo:17,hi:3.0,eta:.85,sh:0,ap:1},
+ {id:'sierramt',yr:'2025年',nm:'5速MT＋副変速機（各段は概算、最終減速比4.090は資料値）',car:'スズキ ジムニーシエラ',r:[4.425,2.304,1.674,1.190,1.000],fd:4.090,eta:.88,sh:.3,ap:1},
+ {id:'fx6at',yr:'2024年',nm:'6速AT（変速比は概算）',car:'スズキ フロンクス',r:[4.3,2.4,1.6,1.2,.95,.77],fd:3.5,eta:.87,sh:.2,ap:1},
+ {id:'dcvt',yr:'2025年',nm:'CVT（変速比は概算）',car:'ダイハツ タント / タフト / ムーヴ / ミライース',cvt:1,lo:17,hi:3.0,eta:.85,sh:0,ap:1},
+ {id:'gt3pdk',yr:'2025年',nm:'7速PDK（変速比は概算）',car:'ポルシェ 911 GT3',r:[3.75,2.38,1.72,1.34,1.11,.96,.84],fd:4.47,eta:.9,sh:.08,ap:1},
+ {id:'f8dct',yr:'2023年',nm:'8速DCT（変速比は概算）',car:'フェラーリ 296 GTB / 12チリンドリ',r:[3.08,2.19,1.63,1.29,1.03,.84,.69,.56],fd:4.4,eta:.9,sh:.06,ap:1},
+ {id:'lb8dct',yr:'2024年',nm:'8速DCT（変速比は概算）',car:'ランボルギーニ レヴエルト',r:[3.1,2.2,1.65,1.3,1.05,.86,.7,.58],fd:4.3,eta:.9,sh:.06,ap:1},
+ {id:'lb7dct',yr:'2021年',nm:'7速DCT（変速比は概算）',car:'ランボルギーニ ウラカン STO',r:[3.13,2.59,1.96,1.55,1.24,1.0,.85],fd:4.2,eta:.9,sh:.08,ap:1},
+ {id:'zf8at',yr:'2024年',nm:'ZF 8速AT（変速比は概算）',car:'BMW M3 / M2 ほか（ZF 8HP）',r:[5.0,3.2,2.143,1.72,1.314,1.0,.822,.64],fd:3.15,eta:.88,sh:.12,ap:1},
+ {id:'amg9at',yr:'2024年',nm:'9速AT（変速比は概算）',car:'メルセデスAMG G63',r:[5.35,3.24,2.25,1.64,1.21,1.0,.86,.72,.6],fd:3.3,eta:.87,sh:.12,ap:1},
+ {id:'c8dct',yr:'2024年',nm:'8速DCT（各段は概算、最終減速比5.560は資料値）',car:'シボレー コルベット Z06',r:[2.91,1.76,1.22,.97,.81,.67,.53,.48],fd:5.560,eta:.9,sh:.08,ap:1},
+ {id:'mt82',yr:'2016年',nm:'6速MT（変速比は概算）',car:'フォード マスタング GT',r:[3.66,2.43,1.69,1.32,1.0,.65],fd:3.55,eta:.9,sh:.3,ap:1},
+ {id:'amg8dct',yr:'2022年',nm:'AMGスピードシフトDCT 8速（変速比は概算）',car:'メルセデスAMG A45 S',r:[3.8,2.6,1.8,1.4,1.1,.9,.75,.62],fd:3.6,eta:.9,sh:.08,ap:1},
+ {id:'mb9g',yr:'2022年',nm:'9G-TRONIC 9速AT（変速比は概算）',car:'メルセデス・ベンツ C200',r:[5.35,3.24,2.25,1.64,1.21,1.0,.86,.72,.6],fd:2.65,eta:.87,sh:.15,ap:1},
+ {id:'gm10at',yr:'2025年',nm:'10速AT（変速比は概算）',car:'キャデラック エスカレード',r:[4.7,2.99,2.15,1.8,1.52,1.28,1.0,.85,.69,.64],fd:3.23,eta:.86,sh:.15,ap:1},
+ {id:'r34mt',yr:'1999年',nm:'6速MT（変速比は概算）',car:'日産 スカイラインGT-R（BNR34）',r:[3.827,2.36,1.685,1.312,1.0,.793],fd:3.545,eta:.88,sh:.3,ap:1},
+ {id:'fdmt',yr:'2000年',nm:'5速MT（変速比は概算）',car:'マツダ RX-7（FD3S）',r:[3.483,2.015,1.391,1.0,.719],fd:4.1,eta:.9,sh:.3,ap:1},
+ {id:'s15mt',yr:'1999年',nm:'6速MT（変速比は概算）',car:'日産 シルビア スペックR（S15）',r:[3.321,1.902,1.308,1.0,.759,.648],fd:4.111,eta:.9,sh:.3,ap:1},
+ {id:'evo10mt',yr:'2012年',nm:'5速MT（変速比は概算）',car:'三菱 ランサーエボリューションX',r:[2.857,1.95,1.444,1.096,.761],fd:4.687,eta:.88,sh:.3,ap:1},
+ {id:'evo6mt',yr:'2000年',nm:'5速MT（変速比は概算）',car:'三菱 ランサーエボリューションVI',r:[2.785,1.95,1.407,1.031,.761],fd:4.529,eta:.88,sh:.3,ap:1},
+ {id:'stimt',yr:'2016年',nm:'6速MT',car:'スバル WRX STI（VAB）',r:[3.636,2.375,1.761,1.346,1.062,.842],fd:3.900,eta:.88,sh:.3},
+ {id:'nsxmt',yr:'1990年',nm:'5速MT',car:'ホンダ NSX（NA1）',r:[3.071,1.952,1.400,1.033,.771],fd:4.062,eta:.9,sh:.3},
+ {id:'jza80mt',yr:'1996年',nm:'6速MT（変速比は概算）',car:'トヨタ スープラ（JZA80）',r:[3.827,2.36,1.685,1.312,1.0,.793],fd:3.133,eta:.9,sh:.3,ap:1},
+ {id:'old4at',yr:'2000年代',nm:'4速AT（変速比は概算）',car:'トヨタ パッソ / ポルテ / ヴォクシー（初代）',r:[2.847,1.552,1.0,.7],fd:4.0,eta:.85,sh:.3,ap:1},
+ {id:'oldcvt',yr:'2000年代',nm:'Super CVT-i（変速比は概算）',car:'トヨタ エスティマ / ヴォクシー（2・3代目）',cvt:1,lo:13.2,hi:2.2,eta:.85,sh:0,ap:1},
+ {id:'r33mt',yr:'1996年',nm:'5速MT（変速比は概算）',car:'日産 スカイラインGT-R（BCNR33）',r:[3.214,1.925,1.302,1.0,.752],fd:4.111,eta:.88,sh:.3,ap:1},
+ {id:'v35mt',yr:'2003年',nm:'6速MT（変速比は概算）',car:'日産 スカイライン 350GT（V35）',r:[3.794,2.324,1.624,1.271,1.0,.794],fd:3.538,eta:.9,sh:.3,ap:1},
+ {id:'dc5mt',yr:'2001年',nm:'6速MT',car:'ホンダ インテグラ タイプR（DC5）',r:[3.266,2.130,1.517,1.212,.972,.780],fd:4.764,eta:.9,sh:.25},
+ {id:'fd2mt',yr:'2007年',nm:'6速MT',car:'ホンダ シビック タイプR（FD2）',r:[3.266,2.130,1.517,1.147,.921,.738],fd:5.062,eta:.9,sh:.25},
+ {id:'beatmt',yr:'1991年',nm:'5速MT（変速比は概算）',car:'ホンダ ビート',r:[3.416,2.250,1.650,1.233,.970],fd:5.866,eta:.9,sh:.3,ap:1},
+ {id:'celicamt',yr:'2000年',nm:'6速MT（変速比は概算）',car:'トヨタ セリカ（ZZT231）',r:[3.166,1.904,1.392,1.031,.815,.725],fd:4.529,eta:.9,sh:.3,ap:1},
+ {id:'mr2mt',yr:'1992年',nm:'5速MT（変速比は概算）',car:'トヨタ MR2（SW20）',r:[3.23,1.913,1.258,.918,.731],fd:4.285,eta:.9,sh:.3,ap:1},
+ {id:'mcl7',yr:'2023年',nm:'7速SSG（DCT、変速比は概算）',car:'マクラーレン 750S',r:[3.98,2.61,1.91,1.48,1.16,.91,.69],fd:3.31,eta:.9,sh:.06,ap:1},
+ {id:'fiat6mt',yr:'2026年',nm:'6速MT（変速比は概算）',car:'フィアット 500 ハイブリッド',r:[3.73,2.05,1.31,.97,.79,.66],fd:4.07,eta:.9,sh:.3,ap:1},
+ {id:'lc80at',yr:'1996年',nm:'4速AT（変速比は概算）',car:'トヨタ ランドクルーザー80',r:[2.804,1.531,1.0,.705],fd:4.1,eta:.84,sh:.3,ap:1},
+ {id:'pajeroat',yr:'2004年',nm:'INVECS-II 5速AT（変速比は概算）',car:'三菱 パジェロ（V75W）',r:[3.789,2.057,1.421,1.0,.731],fd:4.3,eta:.85,sh:.3,ap:1},
+ {id:'gc8mt',yr:'1999年',nm:'5速MT（変速比は概算）',car:'スバル インプレッサ WRX STI（GC8）',r:[3.083,2.062,1.545,1.151,.825],fd:4.444,eta:.88,sh:.3,ap:1},
+ {id:'eg6mt',yr:'1991年',nm:'5速MT',car:'ホンダ シビック SiR・II（EG6）',r:[3.230,2.105,1.458,1.107,.848],fd:4.400,eta:.9,sh:.25},
+ {id:'tip8',yr:'2024年',nm:'ティプトロニックS 8速AT（変速比は概算）',car:'ポルシェ カイエン',r:[5.0,3.2,2.143,1.72,1.314,1.0,.822,.64],fd:3.7,eta:.88,sh:.12,ap:1},
+ {id:'edc6',yr:'2020年',nm:'EDC 6速DCT（変速比は概算）',car:'ルノー メガーヌ R.S.',r:[3.9,2.4,1.6,1.15,.9,.75],fd:3.9,eta:.9,sh:.1,ap:1},
+ {id:'rx8mt',yr:'2004年',nm:'6速MT（変速比は概算）',car:'マツダ RX-8 タイプS',r:[3.76,2.269,1.645,1.257,1.0,.843],fd:4.444,eta:.9,sh:.25,ap:1},
+ {id:'lc70at',yr:'2023年',nm:'6速AT',car:'トヨタ ランドクルーザー70',r:[3.600,2.090,1.488,1.000,.687,.580],fd:4.300,eta:.85,sh:.2},
+ {id:'lc500at',yr:'2025年',nm:'Direct Shift-10AT（各段は概算、最終減速比2.937は資料値）',car:'レクサス LC500',r:[4.923,3.257,2.349,1.944,1.532,1.193,1.000,.801,.661,.613],fd:2.937,eta:.87,sh:.1,ap:1},
+ {id:'p8at',yr:'2021年',nm:'8速AT（変速比は概算）',car:'プジョー 208',r:[5.25,3.03,1.95,1.46,1.22,1.0,.81,.67],fd:3.3,eta:.87,sh:.15,ap:1},
+ {id:'cel6at',yr:'2004年',nm:'6速AT（変速比は概算）',car:'トヨタ セルシオ（UCF30）',r:[3.52,2.042,1.4,1.0,.716,.586],fd:3.27,eta:.87,sh:.2,ap:1},
+ {id:'nscvt',yr:'2016年',nm:'エクストロニックCVT（変速比は概算）',car:'日産 キューブ（Z12）',cvt:1,lo:14,hi:2.4,eta:.85,sh:0,ap:1},
+ {id:'k4at',yr:'2003年',nm:'4速AT（変速比は概算）',car:'日産 マーチ / スズキ ワゴンR（2000年代）',r:[2.861,1.562,1.0,.697],fd:4.07,eta:.85,sh:.3,ap:1},
+ {id:'ody5at',yr:'2005年',nm:'5速AT（変速比は概算）',car:'ホンダ オデッセイ（RB1）',r:[2.652,1.517,1.037,.738,.566],fd:4.44,eta:.86,sh:.25,ap:1},
+{id:'rps13mt',yr:'1992年',nm:'5速MT（変速比は概算）',car:'日産 180SX（RPS13）',r:[3.321,1.902,1.308,1.0,.838],fd:4.111,eta:.9,sh:.3,ap:1},
+ {id:'gtomt',yr:'1990年代',nm:'5速MT',car:'三菱 GTO ツインターボ',r:[3.071,1.739,1.103,.823,.659],fd:3.972,eta:.88,sh:.3},
+ {id:'mrssmt',yr:'2005年',nm:'6速シーケンシャル（変速比は概算）',car:'トヨタ MR-S（ZZW30）',r:[3.166,1.904,1.392,1.111,.914,.794],fd:4.312,eta:.9,sh:.2,ap:1},
+ {id:'be5mt',yr:'1998年',nm:'5速MT（変速比は概算）',car:'スバル レガシィB4 RSK（BE5）',r:[3.454,1.947,1.366,.972,.738],fd:4.444,eta:.87,sh:.3,ap:1},
+ {id:'e51at',yr:'2007年',nm:'5速AT（変速比は概算）',car:'日産 エルグランド（E51）',r:[3.827,2.368,1.519,1.0,.834],fd:3.692,eta:.85,sh:.25,ap:1},
+ {id:'sxe10mt',yr:'2002年',nm:'6速MT（最終減速比のみ資料の値、変速比は概算）',car:'トヨタ アルテッツァ RS200（SXE10）',r:[3.566,2.056,1.384,1.0,.85,.728],fd:4.3,eta:.9,sh:.3,ap:1},
+ {id:'ari4at',yr:'1997年',nm:'4速AT（変速比は概算）',car:'トヨタ アリスト V300（JZS161）',r:[2.804,1.531,1.0,.705],fd:3.266,eta:.86,sh:.3,ap:1},
+ {id:'ha12mt',yr:'1990年代',nm:'5速MT',car:'スズキ アルトワークス（HA12S）',r:[3.818,2.277,1.521,1.03,.783],fd:4.705,eta:.9,sh:.3}
+].map(g=>Object.assign(g,{mk:g.car.split(' ')[0],g1:g.cvt?g.lo:g.ov?g.ov[0]:g.r[0]*g.fd,n:g.cvt?'無段':g.r.length+'段'})).sort((a,b)=>b.g1-a.g1);
+const TY=[
+ {id:'ec204',yr:'2018年',nm:'ダンロップ ENASAVE EC204',k:'低燃費タイヤ',mu:.9,crr:.0075},
+ {id:'nh200c',yr:'2022年',nm:'ブリヂストン ECOPIA NH200 C',k:'低燃費タイヤ（軽・コンパクト向け）',mu:.88,crr:.0072},
+ {id:'ps5',yr:'2022年',nm:'ミシュラン Pilot Sport 5',k:'スポーツタイヤ',mu:1.05,crr:.0095},
+ {id:'ps4s',yr:'2017年',nm:'ミシュラン Pilot Sport 4 S',k:'スポーツタイヤ',mu:1.1,crr:.0100},
+ {id:'ad09',yr:'2022年',nm:'ヨコハマ ADVAN NEOVA AD09',k:'ハイグリップタイヤ',mu:1.15,crr:.0110},
+ {id:'z3',yr:'2017年',nm:'ダンロップ DIREZZA ZIII',k:'ハイグリップタイヤ',mu:1.18,crr:.0115},
+ {id:'re71rs',yr:'2020年',nm:'ブリヂストン POTENZA RE-71RS',k:'ハイグリップタイヤ',mu:1.2,crr:.0120},
+ {id:'a052',yr:'2016年',nm:'ヨコハマ ADVAN A052',k:'競技寄りのハイグリップタイヤ',mu:1.3,crr:.0130}
+].map(t=>Object.assign(t,{mk:t.nm.split(' ')[0]})).sort((a,b)=>b.mu-a.mu);
+const SRC=[
+ ['ホンダ N-BOX 主要諸元（ホンダ公式PDF）','https://www.honda.co.jp/Nbox/common/pdf/nbox_spec_list.pdf'],
+ ['トヨタ GR86 主要諸元（トヨタ公式PDF）','https://toyota.jp/pages/contents/gr86/001_p_001/pdf/gr86_spec_202608.pdf'],
+ ['ホンダ シビック タイプR 主要諸元（ホンダ公式PDF）','https://www.honda.co.jp/CIVICTYPE-R/common/pdf/civictype-r_spec_list.pdf'],
+ ['日産 フェアレディZ 主要諸元（日産公式PDF、2024年11月版）','https://history.nissan.co.jp/ARCHIVES/PDF/Z/RZ34/20241108/z_specsheet.pdf'],
+ ['トヨタ GRヤリス 主要諸元（トヨタ公式PDF）','https://toyota.jp/pages/contents/gryaris/001_p_002/pdf/gryaris_spec_202510.pdf'],
+ ['日産 GT-R 性能ページ（日産公式）','https://www3.nissan.co.jp/vehicles/new/gt-r/performance_safety/performance2.html'],
+ ['GT-R ピュアエディション 諸元（カーセンサー系カタログ）','https://221616.com/catalog/nissan/gtr/200712_202509/10152617/'],
+ ['スバル WRX S4 FA24ターボ（Motor-Fan）','https://motor-fan.jp/tech/article/8211/'],
+ ['レクサス LC500 諸元（カタログ情報）','https://221616.com/catalog/lexus/lc/201703_202603/10155705/'],
+ ['マツダ ロードスターRF RS 諸元（Motor-Fan カタログ）','https://car.motor-fan.jp/catalog/MAZDA/10251035/10155882'],
+ ['スズキ ジムニー XG 諸元（カタログ情報）','https://221616.com/catalog/suzuki/jimny/201807_299912/10143687/'],
+ ['トヨタ GRスープラ 主要諸元（トヨタ公式PDF）','https://toyota.jp/pages/contents/supra/002_p_001/pdf/supra_spec_202402.pdf'],
+ ['トヨタ スープラ RZ（JZA80）諸元（カタログ情報）','https://221616.com/catalog/toyota/supra/199305_200207/1000907/'],
+ ['日産 スカイラインGT-R V-spec II（日産ヘリテージ公式）','https://www.nissan-global.com/EN/HERITAGE/280_skyline_gt-r_v-spec_ii.html'],
+ ['マツダ RX-7 タイプRS（FD3S）諸元（カタログ情報）','https://221616.com/catalog/mazda/rx7/199710_200304/2502436/'],
+ ['ホンダ S2000 主要諸元（ホンダ公式アーカイブ）','https://www.honda.co.jp/auto-archive/s2000/2003/shogen.html'],
+ ['三菱 ランサーエボリューションX 諸元（カタログ情報）','https://221616.com/catalog/mitsubishi/lancer/200710_201509/10079070'],
+ ['スバル WRX STI カタログ（スバル公式PDF、2016年）','https://ucar.subaru.jp/img/catalog/201604_wrxsti.pdf'],
+ ['GRヤリス RZ 6MT 車両重量（カタログ情報）','https://221616.com/catalog/toyota/gryaris/202001_299912/10157489/'],
+ ['コペン GR SPORT 主要諸元（トヨタ公式PDF）','https://toyota.jp/pages/contents/copen/001_p_001/pdf/copen_spec_202507.pdf']
+,
+ ['日産 スカイライン 主要諸元（日産公式PDF、2023年8月版）','https://history.nissan.co.jp/ARCHIVES/PDF/SKYLINE/V37/20230808/skyline_specsheet.pdf'],
+ ['日産 フェアレディZ NISMO 主要諸元（日産公式PDF）','https://history.nissan.co.jp/ARCHIVES/PDF/Z/RZ34/20241108/z_nismo_specsheet.pdf'],
+ ['日産 スカイラインGT-R（1989年、日産ヘリテージ公式）','https://www.nissan-global.com/EN/HERITAGE/skyline_gt-r_1989.html'],
+ ['日産 セレナ XV（ガソリン）諸元（カタログ情報）','https://221616.com/catalog/nissan/serena/202212_299912/10146626/'],
+ ['日産 シルビア スペックR（S15）諸元（カタログ情報）','https://221616.com/catalog/nissan/silvia/199901_200211/1501997/'],
+ ['トヨタ マークII ツアラーV（JZX100）諸元（カタログ情報）','https://221616.com/catalog/toyota/markii/199609_200010/1001141/'],
+ ['トヨタ ランドクルーザー ZX 諸元（カタログ情報）','https://221616.com/catalog/toyota/landcruiser/202108_299912/10139662/'],
+ ['トヨタ ランドクルーザー300 主要諸元（トヨタ公式PDF、変速比）','https://toyota.jp/pages/contents/landcruiser300/004_p_001/pdf/landcruiser300_spec_202610.pdf'],
+ ['トヨタ アルファード 主要諸元（トヨタ公式PDF）','https://toyota.jp/pages/contents/alphard/004_p_001/pdf/alphard_spec_202611.pdf'],
+ ['スプリンタートレノ GT-APEX（AE86）諸元（車選びドットコム）','https://www.kurumaerabi.com/catalog/toyota/4056/fmc004/'],
+ ['4A-GEUの出力・トルク（くるまのニュース）','https://kuruma-news.jp/post/248367/2'],
+ ['スズキ ジムニー 主要諸元（スズキ公式PDF）','https://www.suzuki.co.jp/car/accessory/webbook/jimny/data/all_page.pdf'],
+ ['ホンダ シビック タイプR（1997年、ホンダ公式ファクトブック）','https://www.honda.co.jp/factbook/auto/CIVIC/19970822/cv97-013.html'],
+ ['ホンダ シビック RS 諸元（カタログ情報）','https://221616.com/catalog/honda/civic/202109_299912/10156047/'],
+ ['スバル WRX S4 主要諸元（スバル公式PDF）','https://subaru.jp/wrx-s4/specification/docs/specifications.pdf'],
+ ['スバル WRX S4 STI Sport R EX 諸元（カタログ情報）','https://221616.com/catalog/subaru/wrxs4/202111_299912/10155633/'],
+ ['三菱 ランサーエボリューションVI 諸元（カタログ情報）','https://221616.com/catalog/mitsubishi/lancer/199510_200009/4006139/'],
+ ['ポルシェ 911 カレラ（992）諸元（カタログ情報）','https://221616.com/catalog/porsche/911/201907_299912/10157726/'],
+ ['フォルクスワーゲン ゴルフ GTI 諸元（Motor-Fan カタログ）','https://car.motor-fan.jp/catalog/VOLKSWAGEN/20351524/10141560']
+,
+ ...[['アクア','aqua/002_p_010/pdf/aqua_spec_202607'],['ヤリス','yaris/001_p_001/pdf/yaris_spec_202611'],['ヤリスクロス','yariscross/001_p_001/pdf/yariscross_spec_202608'],['プリウス','prius/005_p_001/pdf/prius_spec_202610'],['ノア','noah/004_p_001/pdf/noah_spec_202609'],['ヴォクシー','voxy/004_p_001/pdf/voxy_spec_202609'],['シエンタ','sienta/003_p_001/pdf/sienta_spec_202608'],['RAV4','rav4/003_p_001/pdf/rav4_spec_202611'],['ハリアー','harrier/004_p_001/pdf/harrier_spec_202608'],['カローラ','corolla/002_p_001/pdf/corolla_spec_202605'],['カローラ ツーリング','corollatouring/001_p_001/pdf/corollatouring_spec_202605'],['カローラ スポーツ','corollasport/001_p_001/pdf/corollasport_spec_202511'],['GRカローラ','grcorolla/001_p_004/pdf/grcorolla_spec_202502'],['カローラ クロス','corollacross/001_p_003/pdf/corollacross_spec_202607'],['クラウン クロスオーバー','crowncrossover/001_p_001/pdf/crowncrossover_spec_202612'],['クラウン スポーツ','crownsport/001_p_001/pdf/crownsport_spec_202610'],['ヴェルファイア','vellfire/003_p_001/pdf/vellfire_spec_202606'],['ルーミー','roomy/001_p_006/pdf/roomy_spec_202610'],['ライズ','raize/001_p_001/pdf/raize_spec_202612'],['ランドクルーザー250','landcruiser250/001_p_001/pdf/landcruiser250_spec_202612'],['bZ4X','bz4x/001_p_003/pdf/bz4x_spec_202610'],['センチュリー','century/003_p_001/pdf/century_spec_202512'],['MIRAI','mirai/002_p_001/pdf/mirai_spec_202603']].map(([n,p])=>[`トヨタ ${n} 主要諸元（トヨタ公式PDF）`,`https://toyota.jp/pages/contents/${p}.pdf`]),
+ ...[['LBX','lbx/pdf/specificationslist'],['LBX MORIZO RR','lbx/pdf/morizo_rr_specificationslist'],['UX','ux/pdf/specificationslist'],['RZ','rz/pdf/specificationslist'],['NX','nx/pdf/specificationslist'],['RX','rx/pdf/specificationslist'],['ES','es/pdf/specificationslist'],['IS','is/pdf/specificationslist'],['LS','ls/pdf/specificationslist'],['RC F','rcf/pdf/specificationslist'],['LX','lx/pdf/specificationslist'],['LM','lm/pdf/specificationslist']].map(([n,p])=>[`レクサス ${n} 主要諸元（レクサス公式PDF）`,`https://lexus.jp/models/${p}.pdf`]),
+ ...[['フィット','Fit/common/pdf/fit_spec_list.pdf'],['フリード','FREED/common/pdf/freed_spec_list.pdf'],['ヴェゼル','VEZEL/common/pdf/vezel_spec_list.pdf'],['WR-V','WR-V/common/pdf/wrv_spec_list.pdf'],['ZR-V','ZR-V/common/pdf/zrv_spec_list.pdf'],['ステップワゴン','STEPWGN/common/pdf/stepwgn_spec_list.pdf'],['アコード','ACCORD/common/pdf/accord_spec_list.pdf'],['N-ONE','N-ONE/common/pdf/n-one_spec_list.pdf'],['N-WGN','N-WGN/common/pdf/nwgn_spec_list.pdf']].map(([n,p])=>[`ホンダ ${n} 主要諸元（ホンダ公式PDF）`,`https://www.honda.co.jp/${p}`]),
+ ['ホンダ フリード e:HEV AIR EX 諸元（カタログ情報）','https://221616.com/catalog/honda/freed/202406_299912/10153870/'],
+ ['ホンダ ヴェゼル e:HEV Z 諸元（カタログ情報）','https://221616.com/catalog/honda/vezel/202104_299912/10153169/'],
+ ['ホンダ ステップワゴン e:HEV スパーダ 諸元（カタログ情報）','https://221616.com/catalog/honda/stepwagon/202205_299912/10158050/'],
+ ['ホンダ N-ONE RS 諸元（楽天Car）','https://car.rakuten.co.jp/maker/honda/n-one/ho70457091321/'],
+ ['日産 ノート X 諸元（カタログ情報）','https://221616.com/catalog/nissan/note/202012_299912/10147805/'],
+ ['日産 オーラ 主要諸元（日産公式PDF）','https://history.nissan.co.jp/ARCHIVES/PDF/AURA/E13/20231214/aura_specsheet.pdf'],
+ ['日産 オーラ NISMO 主要諸元（日産公式PDF）','https://history.nissan.co.jp/ARCHIVES/PDF/AURA/E13/20231214/aura_nismo_specsheet.pdf'],
+ ['日産の電動車両のモーター一覧（モーターファン）','https://motor-fan.jp/article/70407/'],
+ ['日産 キックス X 諸元（カタログ情報）','https://221616.com/catalog/nissan/kicks/202006_202606/10153363/'],
+ ['日産 キックス e-POWERのスペック解説（モーター出力）','https://car-me.jp/articles/19856'],
+ ['日産 エクストレイル X e-4ORCE 諸元（カタログ情報）','https://221616.com/catalog/nissan/xtrail/202207_299912/10153378/'],
+ ['日産 エクストレイル NISMO 諸元（carview!）','https://carview.yahoo.co.jp/ncar/catalog/nissan/x-trail/gradeid/166420/'],
+ ['日産 エクストレイル 前後モーター諸元（モーターファン）','https://motor-fan.jp/article/782380/'],
+ ['日産 セレナ e-POWER ルキシオン 諸元（カタログ情報）','https://221616.com/catalog/nissan/serena/202212_299912/10146638/'],
+ ['日産 サクラ 主要諸元（日産公式PDF）','https://history.nissan.co.jp/ARCHIVES/PDF/SAKURA/KE0/20220520/sakura_specsheet.pdf'],
+ ['日産 サクラ G 諸元（カタログ情報）','https://221616.com/catalog/nissan/sakura/202205_299912/10153532/'],
+ ['日産 アリア 全グレード比較表（エネチェンジ）','https://ev-charge-enechange.jp/wp-content/uploads/2025/12/日産-アリア｜全グレード比較表（PDF）2026.pdf'],
+ ['日産 アリア B6 タイヤ（日産公式PDF）','https://history.nissan.co.jp/ARCHIVES/PDF/ARIYA/FE0/20211112/ariya_b6_specsheet.pdf'],
+ ['日産 アリア NISMO 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/50818'],
+ ['日産 アリア NISMO 諸元（モーターファン）','https://motor-fan.jp/article/207667/'],
+ ['新型日産リーフ 日本仕様（日産ニュースルーム）','https://global.nissannews.com/ja-JP/releases/251008-01-j'],
+ ['日産 ルークス ハイウェイスター X 諸元（カタログ情報）','https://221616.com/catalog/nissan/roox/202003_202509/10153697/'],
+ ['日産 GT-R 主要諸元（日産公式PDF）','https://history.nissan.co.jp/ARCHIVES/PDF/GT-R/R35/20230320/gt-r_specsheet.pdf'],
+ ['日産 GT-R NISMO 主要諸元（日産公式PDF）','https://www3.nissan.co.jp/content/dam/Nissan/jp/vehicles/GT-R/pdf/gt-r_nismo_specification.pdf'],
+ ['マツダ ロードスター S 諸元（カタログ情報）','https://221616.com/catalog/mazda/roadster/201505_299912/10155870/'],
+ ['マツダ ロードスター RS 諸元・最終減速比（Motor-Fan カタログ）','https://car.motor-fan.jp/catalog/MAZDA/10251020/10163925'],
+ ['マツダ MAZDA2 15S 諸元（カタログ情報）','https://221616.com/catalog/mazda/mazda2/201909_299912/10139263/'],
+ ['マツダ MAZDA3 ファストバック XD Sパッケージ 諸元（Motor-Fan カタログ）','https://car.motor-fan.jp/catalog/MAZDA/10252030/10160438'],
+ ['マツダ CX-30 20S Sパッケージ 諸元（カタログ情報）','https://221616.com/catalog/mazda/cx30/201910_299912/10154126/'],
+ ['マツダ CX-5 25S スポーツアピアランス 諸元（カタログ情報）','https://221616.com/catalog/mazda/cx5/201702_202605/10155826/'],
+ ['マツダ CX-60 XD-HYBRID 諸元（カタログ情報）','https://221616.com/catalog/mazda/cx60/202209_299912/10150115/'],
+ ['スバル BRZ 主要諸元・変速比（スバル公式PDF）','https://www.subaru.jp/brz/specification/docs/specifications.pdf'],
+ ['スバル BRZ S 諸元（Motor-Fan カタログ）','https://car.motor-fan.jp/catalog/SUBARU/10451016/10158294'],
+ ['スバル レヴォーグ STI Sport R EX 諸元（carview!）','https://carview.yahoo.co.jp/ncar/catalog/subaru/levorg/gradeid/162144/'],
+ ['スバル レヴォーグ 1.8L 主要諸元・CVT変速比（スバル公式PDF）','https://www.subaru.jp/levorg/specification/docs/specifications.pdf'],
+ ['スバル クロストレック Premium S:HEV EX 諸元（カタログ情報）','https://221616.com/catalog/subaru/crosstrek/202209_299912/10159016/'],
+ ['スバル フォレスター 主要諸元（S:HEVのエンジン・モーター、スバル公式PDF）','https://subaru.jp/forester/specification/docs/specifications.pdf'],
+ ['スバル フォレスター STI Sport（SK）諸元（carview!）','https://carview.yahoo.co.jp/ncar/catalog/subaru/forester/gradeid/159009/'],
+ ['スバル ソルテラ 主要諸元（スバル公式PDF）','https://www.subaru.jp/solterra/specification/docs/specifications.pdf'],
+ ['スバル ソルテラ 改良モデルのシステム出力（エネチェンジ）','https://ev-charge-enechange.jp/articles/subaru-solterra2025/'],
+ ['三菱 デリカD:5 P 諸元・最終減速比（Motor-Fan カタログ）','https://car.motor-fan.jp/catalog/MITSUBISHI/10402027/10161372'],
+ ['三菱 アウトランダーPHEV 改良モデル諸元（モーターファン）','https://motor-fan.jp/article/267522/'],
+ ['三菱 エクリプスクロスPHEV G 諸元（カタログ情報）','https://221616.com/catalog/mitsubishi/eclipsecrossphev/202012_202603/10151540/'],
+ ['三菱 エクリプスクロスPHEV モーター諸元（Motor-Fan）','https://car.motor-fan.jp/article/10018764'],
+ ['三菱 デリカミニ T プレミアム 諸元（カタログ情報）','https://221616.com/catalog/mitsubishi/delicamini/202305_202510/10153808/'],
+ ['スズキ スイフトスポーツ ファイナルエディション 諸元（carview!）','https://carview.yahoo.co.jp/ncar/catalog/suzuki/swift_sport/gradeid/164834/'],
+ ['スズキ スイフトスポーツ 主要諸元・変速比（スズキ公式カタログPDF）','https://www.suzuki.co.jp/suzuki_digital_library/pdf/1_auto/swiftsports/162.pdf'],
+ ['スズキ スイフト HYBRID MZ 諸元（カタログ情報）','https://221616.com/catalog/suzuki/swift/202312_299912/10151506/'],
+ ['スズキ スペーシア カスタム HYBRID XS 諸元（カタログ情報）','https://221616.com/catalog/suzuki/spaciacustom/202311_299912/10151120/'],
+ ['スズキ ハスラー HYBRID G 諸元（カタログ情報）','https://221616.com/catalog/suzuki/hustler/202001_299912/10163478/'],
+ ['スズキ ジムニーシエラ JC 諸元・最終減速比（Motor-Fan カタログ）','https://car.motor-fan.jp/catalog/SUZUKI/10552501/10160523'],
+ ['スズキ フロンクス 諸元（カタログ情報）','https://221616.com/catalog/suzuki/fronx/202410_299912/10154967/'],
+ ['スズキ アルト L 諸元（カタログ情報）','https://221616.com/catalog/suzuki/alto/202112_299912/10141258'],
+ ['スズキ ソリオ バンディット HYBRID MV 諸元（カタログ情報）','https://221616.com/catalog/suzuki/soliobandit/202012_299912/10148913/'],
+ ['ダイハツ タント カスタム RS リミテッド 諸元（carview!）','https://carview.yahoo.co.jp/ncar/catalog/daihatsu/tanto_custom/gradeid/165865/'],
+ ['ダイハツ タフト Gターボ 諸元（carview!）','https://carview.yahoo.co.jp/ncar/catalog/daihatsu/taft/gradeid/164610/'],
+ ['ダイハツ ムーヴ RS（2025年）諸元（オートックワン）','https://autoc-one.jp/catalog/daihatsu/move/fmc3675-mc14987/159295/'],
+ ['ダイハツ ミライース X SAⅢ 諸元（カタログ情報）','https://221616.com/catalog/daihatsu/miraes/201705_299912/10154762/'],
+ ['ダイハツ ロッキー X HEV 諸元（カタログ情報）','https://221616.com/catalog/daihatsu/rocky/201911_299912/10155168/'],
+ ['ダイハツ トール カスタムG ターボ 諸元（カタログ情報）','https://221616.com/catalog/daihatsu/thor/201611_299912/10155525/'],
+ ['ポルシェ 911 GT3 主要諸元（ポルシェ ジャパン公式）','https://www.porsche.com/japan/jp/models/911/911-gt3-models/911-gt3/'],
+ ['ポルシェ タイカン 4S 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/49787'],
+ ['フェラーリ 296GTB 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/46058'],
+ ['フェラーリ 12チリンドリ 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/53178'],
+ ['ランボルギーニ レヴエルト 諸元（モーターファン）','https://motor-fan.jp/article/1285235/'],
+ ['ランボルギーニ ウラカン STO 試乗記の諸元（webCG）','https://www.webcg.net/articles/gallery/45863'],
+ ['ランボルギーニ ウルス SE 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/52535'],
+ ['アストンマーティン ヴァンテージ 諸元（モーターファン）','https://motor-fan.jp/article/1420362/'],
+ ['アストンマーティン ヴァンテージ ロードスター 試乗記（タイヤ幅・webCG）','https://www.webcg.net/articles/gallery/53084'],
+ ['BMW M3 セダン コンペティション M xDrive 諸元（カタログ情報）','https://221616.com/catalog/bmw/m3/202101_299912/10157243/'],
+ ['BMW M2 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/52020'],
+ ['メルセデスAMG G63 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/50951'],
+ ['シボレー コルベット Z06 主要諸元（ヤナセ公式PDF）','https://www.yanase.co.jp/chevrolet/corvette/pdf/CORVETTE_Z06.pdf'],
+ ['フォード マスタング GT 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/33979'],
+ ['ジープ ラングラー アンリミテッド ルビコン 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/53506'],
+ ['メルセデスAMG A45 S 4MATIC+ 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/42721'],
+ ['メルセデス・ベンツ C200 4MATIC ステーションワゴン 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/40861'],
+ ['テスラ モデルY プレミアム ロングレンジAWD 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/53478'],
+ ['ヒョンデ アイオニック5 N 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/50540'],
+ ['フォルクスワーゲン ゴルフR 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/52067'],
+ ['アウディ RS 3 スポーツバック 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/52968'],
+ ['BYD シール AWD 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/50664'],
+ ['キャデラック エスカレード 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/52467'],
+ ['日産 スカイラインGT-R Vスペック（BNR34）諸元（カタログ情報）','https://221616.com/catalog/nissan/skyline/199805_200208/1501419/'],
+ ['日産 シルビア スペックR（S15）諸元（カタログ情報）','https://221616.com/catalog/nissan/silvia/199901_200211/1502079/'],
+ ['三菱 ランサーエボリューションX GSR 諸元（カタログ情報）','https://221616.com/catalog/mitsubishi/lancer/200710_201509/10079070'],
+ ['三菱 ランサーエボリューションVI 諸元（カタログ情報）','https://221616.com/catalog/mitsubishi/lancer/199510_200009/4006139/'],
+ ['スバル WRX STI 諸元・変速比（スバル公式カタログPDF、2016年）','https://ucar.subaru.jp/img/catalog/201604_wrxsti.pdf'],
+ ['ホンダ NSX（1990年）主要諸元・変速比（ホンダ公式ファクトブック）','https://www.honda.co.jp/factbook/auto/NSX/19900913/ns90-036.html'],
+ ['トヨタ スープラ RZ（JZA80）諸元（カタログ情報）','https://221616.com/catalog/toyota/supra/199305_200207/1001011/'],
+ ['トヨタ パッソ X（KGC10）諸元（カタログ情報）','https://221616.com/catalog/toyota/passo/200406_201002/10030953/'],
+ ['トヨタ ポルテ 130i（NNP10）諸元（カタログ情報）','https://221616.com/catalog/toyota/porte/200407_201207/10022483/'],
+ ['トヨタ エスティマ アエラス（ACR50）諸元（カタログ情報）','https://221616.com/catalog/toyota/estima/200601_201910/10031935/'],
+ ['トヨタ ヴォクシー Z（AZR60）諸元（カタログ情報）','https://221616.com/catalog/toyota/voxy/200111_200706/1010497/'],
+ ['トヨタ ヴォクシー ZS（ZRR70）諸元（カタログ情報）','https://221616.com/catalog/toyota/voxy/200706_201401/10041826/'],
+ ['トヨタ ヴォクシー ZS 煌（ZRR80）諸元（カタログ情報）','https://221616.com/catalog/toyota/voxy/201401_202201/10094289/'],
+ ['日産 スカイラインGT-R Vスペック（BCNR33）諸元（カタログ情報）','https://221616.com/catalog/nissan/skyline/199308_199901/1501468/'],
+ ['日産 スカイライン 350GT（V35）諸元（カタログ情報）','https://221616.com/catalog/nissan/skyline/200106_200710/10004669/'],
+ ['ホンダ インテグラ タイプR（DC5）主要諸元・変速比（ホンダ公式ファクトブック）','https://www.honda.co.jp/factbook/auto/INTEGRA/200107/13.html'],
+ ['ホンダ シビック タイプR（FD2）主要諸元・変速比（ホンダ公式ファクトブック）','https://www.honda.co.jp/factbook/auto/CIVIC_TYPE_R/200703/07.html'],
+ ['ホンダ ビート 諸元（カタログ情報）','https://221616.com/catalog/honda/beat/199105_199510/2002202/'],
+ ['トヨタ セリカ TRD スポーツM（ZZT231）諸元（カタログ情報）','https://221616.com/catalog/toyota/celica/199909_200604/1009554/'],
+ ['トヨタ MR2 GT（SW20）諸元（カタログ情報）','https://221616.com/catalog/toyota/mr2/198910_199908/1002281/'],
+ ['トヨタ アルファードV MZ（MNH10）諸元（カタログ情報）','https://221616.com/catalog/toyota/alphardv/200205_200805/10011203/'],
+ ['マクラーレン 750S 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/49437'],
+ ['ポルシェ 718ケイマン GT4 RS 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/47305'],
+ ['BMW 320d xDrive ツーリング Mスポーツ 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/42401'],
+ ['メルセデスAMG GT53 4MATIC+ 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/53541'],
+ ['MINI ジョンクーパーワークス E 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/52910'],
+ ['フィアット 500 トリノ ハイブリッド 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/54386'],
+ ['ボルボ XC60 B5 AWD 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/52205'],
+ ['トヨタ プリウス S ツーリングセレクション（NHW20）諸元（カタログ情報）','https://221616.com/catalog/toyota/prius/200309_200905/10012142/'],
+ ['トヨタ プリウス S（ZVW30）諸元（カタログ情報）','https://221616.com/catalog/toyota/prius/200905_201512/10055342/'],
+ ['トヨタ ランドクルーザー80 バン VXリミテッド 諸元（カタログ情報）','https://221616.com/catalog/toyota/landcruiser80/198910_199801/1012517/'],
+ ['三菱 パジェロ ロング スーパーエクシード（V75W）諸元（カタログ情報）','https://221616.com/catalog/mitsubishi/pajero/199909_200610/10019535/'],
+ ['トヨタ カローラ ラグゼール（ZZE122）諸元（カタログ情報）','https://221616.com/catalog/toyota/corolla/200008_200610/1008137/'],
+ ['スバル インプレッサ WRX STI バージョンVI（GC8）諸元（カタログ情報）','https://221616.com/catalog/subaru/impreza/199211_200706/4501121/'],
+ ['ホンダ シビック（1991年）主要諸元・変速比（ホンダ公式ファクトブック）','https://www.honda.co.jp/factbook/auto/CIVIC/19910910/cv91-028.html'],
+ ['ポルシェ カイエン E-ハイブリッド クーペ 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/49088'],
+ ['メルセデス・ベンツ S580 4MATIC ロング 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/46103'],
+ ['アウディ R8 クーペ V10 パフォーマンス 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/42350'],
+ ['テスラ モデル3 RWD 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/53381'],
+ ['ルノー メガーヌ R.S. トロフィー 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/41894'],
+ ['BMW M5（G90）試乗記の諸元（webCG）','https://www.webcg.net/articles/-/51827'],
+ ['三菱 ランサーエボリューションIV GSR 諸元（カタログ情報）','https://221616.com/catalog/mitsubishi/lancer/199510_200009/4005454/'],
+ ['日産 フェアレディZ バージョンT（Z33）諸元（カタログ情報）','https://221616.com/catalog/nissan/fairladyz/200207_200812/1507188/'],
+ ['マツダ RX-8 タイプS 諸元（カタログ情報）','https://221616.com/catalog/mazda/rx8/200304_201304/10022903/'],
+ ['トヨタ エスティマ V（TCR10）諸元（カタログ情報）','https://221616.com/catalog/toyota/estima/199005_200001/1004469/'],
+ ['トヨタ クラウン セダン Z 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/49466'],
+ ['トヨタ クラウン セダン 主要諸元（トヨタ公式PDF）','https://toyota.jp/info/crown/special_70th/pdf/spec.pdf'],
+ ['トヨタ ランドクルーザー70 主要諸元・変速比（トヨタ公式PDF）','https://toyota.jp/pages/contents/landcruiser70/003_p_001/pdf/landcruiser70_spec_202311.pdf'],
+ ['レクサス LC500 コンバーチブル 諸元・最終減速比（Motor-Fan カタログ）','https://car.motor-fan.jp/catalog/LEXUS/10051012/10159306'],
+ ['ホンダ プレリュード 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/53117'],
+ ['ホンダ CR-V e:HEV RS 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/53763'],
+ ['スバル フォレスター Premium S:HEV EX 諸元（carview!）','https://carview.yahoo.co.jp/ncar/catalog/subaru/forester/gradeid/165292/'],
+ ['フェラーリ アマルフィ 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/53101'],
+ ['ロールス・ロイス ゴースト エクステンデッド 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/53740'],
+ ['ベントレー コンチネンタルGT S 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/54472'],
+ ['マセラティ MC20 チェロ 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/50024'],
+ ['アルファロメオ ジュリア クアドリフォリオ エストレマ 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/53386'],
+ ['フォルクスワーゲン ポロ GTI エディション25 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/50137'],
+ ['プジョー 208 GTライン 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/43176'],
+ ['BMW i4 M50 試乗記の諸元（webCG）','https://www.webcg.net/articles/-/47229'],
+ ['トヨタ セルシオ A仕様（UCF30）諸元（カタログ情報）','https://221616.com/catalog/toyota/celsior/200008_200605/10017440/'],
+ ['日産 キューブ 15X（Z12）諸元（カタログ情報）','https://221616.com/catalog/nissan/cube/200811_202003/10104733/'],
+ ['日産 マーチ 12c（K12）諸元（カタログ情報）','https://221616.com/catalog/nissan/march/200203_201007/1507051/'],
+ ['スズキ ワゴンR FS（MH21S）諸元（カタログ情報）','https://221616.com/catalog/suzuki/wagonr/200309_200809/10012646/'],
+ ['ホンダ オデッセイ アブソルート（RB1）諸元（カタログ情報）','https://221616.com/catalog/honda/odyssey/200310_200810/10030420/'],
+ ['電池パックの重さあたりの電力量（Battery Design）','https://www.batterydesign.net/pack-gravimetric-energy-density/'],
+ ['日産 アリア B6・B9のバッテリー容量（モーターファン）','https://motor-fan.jp/article/207667/'],
+ ['ポルシェ タイカン 4S 技術データ（ポルシェ ニュースルーム）','https://newsroom.porsche.com/dam/jcr:6f919575-99ea-4d5d-8063-dc466e7dfd87/pag-taycan-4s-td-en.pdf.PDF'],
+ ['ヒョンデ アイオニック5 N 技術データ（ヒョンデ公式PDF）','https://www.hyundai.news/newsroom/dam/eu/models/20231122_ioniq_5_n_sets_benchmark_for_sporty_evs/hyundai-ioniq-5-n-technical-data-1223-v4.pdf'],
+ ['BYD シール カタログ（BYD公式PDF）','https://byd.co.jp/e-life/cars/pdf/BYD_SEAL_catalog.pdf'],
+ ['MINI ジョンクーパーワークス E（モーターファン）','https://motor-fan.jp/article/142215/'],
+ ['テスラ モデルY ロングレンジAWDのバッテリー容量（EV Database）','https://ev-database.org/car/3104/Tesla-Model-Y-Long-Range-AWD'],
+ ['テスラ モデル3 RWD（2025年）のバッテリー容量（EV Database）','https://ev-database.org/imp/car/3186/Tesla-Model-3-RWD'],
+ ['BMW i4 M50のバッテリー容量（EV Database）','https://ev-database.org/car/2201/BMW-i4-M50'],
+ ['ダンロップ エナセーブ EC204 発売（共同通信PRワイヤー）','https://kyodonewsprwire.jp/release/201712229358'],
+ ['ブリヂストン ECOPIA NH200 C 発売（Car Watch）','https://car.watch.impress.co.jp/docs/news/1376722.html'],
+ ['ミシュラン パイロットスポーツ5 発売（レスポンス）','https://response.jp/article/2022/01/29/353681.html'],
+ ['ミシュラン パイロットスポーツ4 S 発売（オートックワン）','https://autoc-one.jp/launch/3188756/'],
+ ['ヨコハマ ADVAN NEOVA AD09 発売（くるまのニュース）','https://kuruma-news.jp/post/453194'],
+ ['ダンロップ DIREZZA ZIII 発売（オートスポーツweb）','https://www.as-web.jp/car/73512'],
+ ['ブリヂストン POTENZA RE-71RS 発売（共同通信PRワイヤー）','https://kyodonewsprwire.jp/release/202001075449'],
+ ['ヨコハマ ADVAN A052 発売（J-CAST）','https://www.j-cast.com/trend/2016/07/28273569.html'],
+['日産 180SX タイプII（RPS13）諸元（カタログ情報）','https://221616.com/catalog/nissan/180sx/198903_199901/1501961/'],
+ ['三菱 GTO ツインターボ スペシャルバージョン 諸元（goo-net exchange）','https://www.goo-net-exchange.com/catalog/MITSUBISHI__GTO/4006670'],
+ ['ダイハツ コペン アクティブトップ（L880K）諸元（カタログ情報）','https://221616.com/catalog/daihatsu/copen/200206_201209/10023587/'],
+ ['トヨタ MR-S（ZZW30）諸元（カタログ情報）','https://221616.com/catalog/toyota/mrs/199910_200707/10030903/'],
+ ['スバル レガシィB4 RSK（BE5）諸元（カタログ情報）','https://221616.com/catalog/subaru/legacyb4/199812_200305/4501474/'],
+ ['日産 エルグランド 350ハイウェイスター（E51）諸元（カタログ情報）','https://221616.com/catalog/nissan/elgrand/200205_201008/10043767/'],
+ ['トヨタ アルテッツァ RS200（SXE10）諸元（トヨタ認定中古車カタログ）','https://toyota.jp/ucar/catalog/brand-TOYOTA/car-ALTEZZA/200208/1011491/'],
+ ['トヨタ アリスト V300（JZS161）諸元（カタログ情報）','https://221616.com/catalog/toyota/aristo/199708_200412/1008514/'],
+ ['トヨタ ヴィッツ RS（NCP13）諸元（カタログ情報）','https://221616.com/catalog/toyota/vitz/199901_200502/10018140/'],
+ ['スズキ アルトワークス リミテッド（HA12S）諸元（goo-net exchange）','https://www.goo-net-exchange.com/catalog/SUZUKI__ALTO_WORKS/5502160']
+];
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const by=(a,id)=>a.find(x=>x.id===id);
+GB.forEach(g=>{const t=CARS.filter(c=>c.gb===g.id).map(c=>by(ENG,c.eng).tq);g.cap=g.el?Infinity:t.length?Math.round(Math.max(...t)*1.3/10)*10:Infinity});
+const W=2*Math.PI/60;
+const red=e=>e.el?16000:e.pr+500;
+const tq=(e,rpm)=>{if(e.el)return rpm>16000?0:Math.min(e.tq,e.kw*1000/(Math.max(rpm,1)*W));const tp=e.kw*1000/(e.pr*W);const R=red(e);
+ const P=[[1000,.55*e.tq],[e.t1,e.tq],[e.t2,e.tq],[e.pr,tp],[R,.85*tp]];
+ if(rpm<=P[0][0])return P[0][1];if(rpm>R)return 0;
+ for(let i=1;i<P.length;i++){if(rpm<=P[i][0]){const[a,b]=[P[i-1],P[i]];return b[0]===a[0]?b[1]:a[1]+(b[1]-a[1])*(rpm-a[0])/(b[0]-a[0])}}return 0};
+let st={car:'',eng:'',gb:'',ty:'',light:0,cmk:'',cat:'すべて',emk:'すべて',gmk:'すべて',tmk:'すべて',edec:'すべて',gdec:'すべて',tdec:'すべて'};
+const mks=a=>['すべて',...new Set(a.map(x=>x.mk))];
+const mkOpt=(a,v)=>mks(a).map(m=>`<option value="${esc(m)}"${m===v?' selected':''}>${m==='すべて'?'すべてのメーカー':esc(m)}</option>`).join('');
+const dec=x=>{const m=String(x.yr||'').match(/(\d{4})/);return m?Math.floor(+m[1]/10)*10+'年代':'年代不明'};
+const decOpt=(a,mk,v)=>['すべて',...[...new Set(a.filter(x=>mk==='すべて'||x.mk===mk).map(dec))].sort().reverse()].map(d=>`<option value="${esc(d)}"${d===v?' selected':''}>${d==='すべて'?'すべての年代':esc(d)}</option>`).join('');
+const inSel=(x,m,d)=>(m==='すべて'||x.mk===m)&&(d==='すべて'||dec(x)===d);
+function partSel(){const e=by(ENG,st.eng),g=by(GB,st.gb),t=by(TY,st.ty);Object.assign(st,{emk:e.mk,edec:dec(e),gmk:g.mk,gdec:dec(g),tmk:t.mk,tdec:dec(t)})}
+
+const form=e=>e.el?e.ft:e.lay==='ロータリー'?`${e.cyl}ローター・ロータリー・${e.ind}`:`${e.lay}${e.cyl}気筒・${e.ind}`;
+const litre=e=>{if(e.lay==='モーター')return '—';const m=String(e.L).match(/^([\d.]+)L/);return m?(e.ps/ +m[1]).toFixed(0)+'PS/L':'—'};
+function eshape(e){
+ const turbo=e.el||e.ind==='自然吸気'?0:/ツイン/.test(e.ind)?2:1;
+ const cx=110,cy=78;let o='';
+ const cylU=(x,y,a)=>`<g transform="translate(${x} ${y}) rotate(${a})"><rect x="-17" y="-62" width="34" height="50" rx="4" fill="var(--panel)" stroke="var(--ink)" stroke-width="2.5"/><rect x="-13" y="-34" width="26" height="14" rx="2" fill="var(--acc)"/><line x1="0" y1="-20" x2="0" y2="0" stroke="var(--ink)" stroke-width="3"/></g>`;
+ if(e.lay==='モーター'){o+=`<circle cx="${cx}" cy="${cy}" r="48" fill="var(--panel)" stroke="var(--ink)" stroke-width="2.5"/><circle cx="${cx}" cy="${cy}" r="30" fill="none" stroke="var(--acc)" stroke-width="6" stroke-dasharray="10 6"/><circle cx="${cx}" cy="${cy}" r="8" fill="var(--ink)"/>`}
+ else if(e.lay==='ロータリー'){o+=`<ellipse cx="${cx}" cy="${cy}" rx="52" ry="44" fill="var(--panel)" stroke="var(--ink)" stroke-width="2.5"/><path d="M${cx},${cy-34} L${cx+30},${cy+18} L${cx-30},${cy+18} Z" fill="var(--acc)" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/><circle cx="${cx}" cy="${cy}" r="7" fill="var(--ink)"/>`}
+ else if(e.lay==='V型'){const a=e.cyl===8?45:30;o+=cylU(cx,cy+22,-a)+cylU(cx,cy+22,a)+`<circle cx="${cx}" cy="${cy+22}" r="9" fill="var(--ink)"/>`}
+ else if(e.lay==='水平対向'){o+=cylU(cx,cy,-90)+cylU(cx,cy,90)+`<circle cx="${cx}" cy="${cy}" r="9" fill="var(--ink)"/>`}
+ else{o+=cylU(cx,cy+30,0)+`<circle cx="${cx}" cy="${cy+30}" r="9" fill="var(--ink)"/>`}
+ if(e.el&&e.lay!=='モーター')o+=`<circle cx="236" cy="60" r="24" fill="var(--panel)" stroke="var(--acc)" stroke-width="3"/><text x="236" y="66" text-anchor="middle" class="t" style="font-weight:700;fill:var(--acc)">M</text>`;
+ for(let i=0;i<turbo;i++){const tx=236,ty=48+i*52;o+=`<circle cx="${tx}" cy="${ty}" r="20" fill="none" stroke="var(--acc)" stroke-width="3"/><path d="M${tx},${ty} m-9,0 a9,9 0 1,1 9,9" fill="none" stroke="var(--acc)" stroke-width="2.5"/>`}
+ const n=e.lay==='ロータリー'?e.cyl:e.cyl;
+ for(let i=0;i<n;i++)o+=`<circle cx="${20+i*15}" cy="140" r="5.5" fill="var(--acc)"/>`;
+ o+=`<text x="${26+n*15}" y="145" class="t">${esc(e.lay==='モーター'?'モーターのみ':e.lay==='ロータリー'?n+'ローター':n+'気筒')}${turbo||e.el?'・'+esc(e.ind):''}</text>`;
+ return o}
+function sim(c,mode){
+ const car=by(CARS,c.car),e=by(ENG,c.eng),g=by(GB,c.gb),t=by(TY,c.ty);
+ const base=by(ENG,car.eng);
+ const m=car.kg+(e.kg-base.kg)-c.light+75;
+ const r=car.dia/2,R=red(e),L=Math.min(e.t1+500,4500);
+ const Gs=g.el?[e.G||g.fd]:g.cvt?Array.from({length:40},(_,i)=>g.lo+(g.hi-g.lo)*i/39):g.ov||g.r.map(x=>x*g.fd);
+ const F=(v,G,launch)=>{const rpm=v/r*G/W;if(rpm>R)return -1;return Math.min(tq(e,launch?Math.max(rpm,L):rpm),g.cap)*G*g.eta/r};
+ const res=v=>t.crr*m*9.81+.6*car.cda*v*v;
+ const hk=.18,Fmax=car.lay==='4WD'?t.mu*m*9.81*car.dr:car.lay==='FF'?t.mu*m*9.81*car.dr/(1+t.mu*hk):t.mu*m*9.81*car.dr/(1-t.mu*hk);
+ const vmaxF=()=>{let vm=0;for(let v2=1;v2<120;v2+=.25){let ok=0;for(const G of Gs){const f=F(v2,G,0);if(f>=res(v2)){ok=1;break}}if(ok)vm=v2}return vm*3.6};
+ if(mode==='vmax')return{vmax:vmaxF()};
+ let v=0,tm=0,k=0,sh=0,t100=null,t60=null,tr=[[0,0]];const dt=.01;
+ for(let s=0;s<3000;s++){
+  let f=0;
+  if(sh>0){sh-=dt}
+  else if(g.cvt){for(const G of Gs)f=Math.max(f,F(v,G,1))}
+  else{const a=F(v,Gs[k],1);
+   if(k<Gs.length-1){const b=F(v,Gs[k+1],1);if(a<0||b>a){k++;sh=g.sh}else f=Math.max(a,0)}else f=Math.max(a,0)}
+  f=Math.min(f,Fmax);
+  const acc=(f-res(v))/(m*1.05);
+  v=Math.max(0,v+acc*dt);tm+=dt;
+  if(!t60&&v>=60/3.6)t60=tm;if(!t100&&v>=100/3.6)t100=tm;
+  if(mode==='fast'&&t100)return{t100};if(mode==='fast'&&tm>40)return{t100:null};
+  if(s%10===9)tr.push([tm,v*3.6]);
+ }
+ if(mode==='fast')return{t100};
+ return{t100,t60,vmax:vmaxF(),tr,m,e,car,g,t};
+}
+
+const PROF={
+ kei:{p:'M.008,.12 L0,.78 Q.003,.995 .1,1 L.67,1 Q.75,.995 .78,.92 L.875,.65 Q.9,.59 .95,.575 Q1,.56 1,.47 L.997,.15 Q.99,.09 .955,.09 L.045,.09 Q.008,.09 .008,.12 Z',
+  g:'M.06,.86 Q.065,.9 .1,.9 L.67,.9 Q.725,.9 .748,.845 L.84,.62 L.06,.62 Z',pil:[[.19,.035],[.48,.03]],door:[.225,.51],eng:[.30,.52],fo:.55,tl:[.004,.5,.022,.78]},
+ coupe:{p:'M.01,.28 Q0,.45 .02,.6 Q.06,.66 .14,.68 Q.3,.98 .47,1 Q.58,1 .66,.74 Q.7,.66 .8,.62 Q.95,.58 .99,.5 Q1.005,.42 .995,.2 Q.99,.12 .95,.12 L.05,.12 Q.01,.12 .01,.28 Z',
+  g:'M.2,.7 Q.32,.93 .47,.95 Q.56,.95 .625,.73 Z',pil:[[.43,.025]],door:[.43,.64],eng:[.30,.56],fo:.52,tl:[.012,.5,.05,.6]},
+ hatch:{p:'M.01,.22 L0,.62 Q0,.8 .04,.86 Q.2,.98 .48,1 Q.58,1 .7,.72 Q.74,.64 .84,.6 Q.96,.57 .995,.48 Q1.005,.4 .995,.18 Q.99,.1 .95,.1 L.05,.1 Q.01,.1 .01,.22 Z',
+  g:'M.06,.82 Q.22,.94 .48,.95 Q.56,.95 .665,.72 L.08,.66 Z',pil:[[.28,.03],[.47,.025]],door:[.30,.68],eng:[.30,.55],fo:.55,tl:[.003,.45,.022,.6]},
+ shatch:{p:'M.01,.2 L0,.64 Q.005,.86 .08,.93 Q.25,1 .5,1 Q.6,1 .7,.74 Q.74,.66 .84,.62 Q.96,.59 .995,.5 Q1.005,.42 .995,.18 Q.99,.1 .95,.1 L.05,.1 Q.01,.1 .01,.2 Z',
+  g:'M.1,.87 Q.25,.95 .5,.955 Q.58,.955 .665,.74 L.11,.66 Z',pil:[[.12,.09],[.45,.025]],door:[.46,.67],eng:[.30,.55],fo:.55,tl:[.003,.5,.02,.66]},
+ sedan:{p:'M.01,.3 Q0,.45 .02,.6 Q.05,.66 .2,.68 Q.32,.97 .48,1 Q.6,1 .7,.74 Q.74,.67 .84,.63 Q.96,.6 .995,.5 Q1.005,.42 .995,.2 Q.99,.12 .95,.12 L.05,.12 Q.01,.12 .01,.3 Z',
+  g:'M.24,.7 Q.34,.93 .48,.95 Q.58,.95 .665,.74 Z',pil:[[.44,.025]],door:[.44,.66],eng:[.30,.56],fo:.52,tl:[.006,.5,.03,.62]},
+ suv:{p:'M.01,.15 L0,.62 L.005,.95 Q.01,1 .06,1 L.70,1 Q.74,1 .76,.95 L.82,.66 Q.84,.62 .9,.61 L.985,.6 Q1,.59 1,.5 L.997,.18 Q.99,.12 .95,.12 L.05,.12 Q.01,.12 .01,.15 Z',
+  g:'M.05,.93 L.69,.93 Q.72,.93 .735,.89 L.79,.66 L.05,.66 Z',pil:[[.28,.035],[.52,.03]],door:[.30,.54],eng:[.32,.58],fo:.5,tl:[.003,.45,.02,.65]},
+ fast:{p:'M.01,.3 Q0,.42 .03,.52 Q.18,.9 .45,1 Q.58,1 .68,.74 Q.72,.66 .82,.62 Q.95,.58 .99,.5 Q1.005,.42 .995,.2 Q.99,.12 .95,.12 L.05,.12 Q.01,.12 .01,.3 Z',
+  g:'M.2,.72 Q.32,.93 .45,.95 Q.57,.95 .645,.74 Z',pil:[[.42,.025]],door:[.42,.64],eng:[.30,.5],fo:.5,tl:[.006,.42,.03,.5]},
+ roadster:{p:'M.01,.28 Q0,.52 .04,.68 Q.15,.72 .33,.72 L.56,.72 Q.62,.72 .66,.7 Q.8,.64 .92,.6 Q.995,.57 1,.48 Q1.005,.38 .995,.2 Q.99,.12 .95,.12 L.05,.12 Q.01,.12 .01,.28 Z',
+  g:'M0,0 Z',pil:[],door:[.36,.6],eng:[.30,.56],fo:.52,tl:[.008,.5,.035,.62],open:1}};
+function body(car){
+ const P=PROF[car.body],S=.12,G=272,Lp=car.Lm*S,Hp=car.Hm*S,x0=(640-Lp)/2;
+ const X=f=>x0+f*Lp,Y=f=>G-f*Hp;
+ const tf=d=>d.replace(/(-?[\d.]+),(-?[\d.]+)/g,(m,a,b)=>X(+a).toFixed(1)+','+Y(+b).toFixed(1));
+ const oh=car.Lm-car.wb,ro=oh*(1-P.fo),rx=X(ro/car.Lm),fx=X((ro+car.wb)/car.Lm),r=car.dia*1000/2*S,cy=G-r;
+ const awd=car.lay==='4WD',drv=car.lay==='FF'?fx:rx,oth=drv===fx?rx:fx;
+ const wheel=x=>`<circle cx="${x}" cy="${cy}" r="${r*1.14}" fill="#15181b"/><circle cx="${x}" cy="${cy}" r="${r}" fill="#0d0f11"/><circle cx="${x}" cy="${cy}" r="${r*.62}" fill="${x===drv||awd?'#d72a1f':'#8f969e'}"/><circle cx="${x}" cy="${cy}" r="${r*.18}" fill="#2a2e33"/>`;
+ const pil=P.pil.map(([a,w])=>`<rect x="${X(a)}" y="${Y(1)}" width="${w*Lp}" height="${Hp*.45}" fill="${car.body==='kei'?'#1b1f24':'url(#bd)'}"/>`).join('');
+ const rr=car.lay==='RR',mid=car.lay==='MR'||car.mid,ex0=mid?rx+r*.5:rr?Math.max(rx-r*1.5,X(.015)):fx-r*1.25,ex1=mid?rx+r*2.7:rr?rx+r*1.25:Math.min(fx+r*1.5,X(.985));
+ const wo=car.body==='coupe'?.23:0,wy=v=>(v-wo).toFixed(3);const wing=(P.wing||car.wing)?`<path d="${tf(`M.02,${wy(.86)} L.035,${wy(.99)} M.09,${wy(.9)} L.1,${wy(.99)}`)}" stroke="#2a2e33" stroke-width="4"/><path d="${tf(`M-.01,${wy(.985)} L.12,${wy(.985)} L.12,${wy(1.04)} L-.01,${wy(1.04)} Z`)}" fill="#2a2e33"/>`:'';
+ const lab=(x,y,t,c)=>`<text x="${x}" y="${y}" text-anchor="middle"${c?` fill="${c}"`:''}>${t}</text>`;
+ return `<defs><linearGradient id="bd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${car.c1}"/><stop offset="1" stop-color="${car.c2}"/></linearGradient>
+ <linearGradient id="gl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5d7385"/><stop offset="1" stop-color="#26323c"/></linearGradient></defs>
+ <ellipse cx="320" cy="${G+4}" rx="${Lp*.55}" ry="9" fill="#15181b"/>
+ ${wing}
+ <clipPath id="cl"><path d="${tf(P.p)}"/></clipPath>
+ ${P.open?`<path d="${tf('M.30,.71 Q.30,.9 .34,.9 Q.38,.9 .38,.71 Z')}" fill="#2a2e33"/><path d="${tf('M.555,.72 L.475,1 L.45,1 L.525,.72 Z')}" fill="#5d7385" stroke="#2a2e33" stroke-width="2"/>`:''}
+ <path d="${tf(P.p)}" fill="url(#bd)"/>
+ <g clip-path="url(#cl)"><path d="${tf(P.g)}" fill="url(#gl)"/>${pil}
+ <path d="${tf(`M${P.door[0]},.6 L${P.door[0]},.16 M${P.door[1]},.6 L${P.door[1]},.16`)}" stroke="rgba(0,0,0,.28)" stroke-width="1.5"/>
+ <path d="${tf('M.02,.5 L.98,.5')}" stroke="rgba(255,255,255,.35)" stroke-width="2"/>
+ <path d="${tf('M0,.09 L1,.09 L1,.15 L0,.15 Z')}" fill="rgba(0,0,0,.35)"/>
+ <path d="${tf('M.955,.53 L.993,.5 L.993,.45 L.955,.47 Z')}" fill="#fff6d8"/>
+ <path d="${tf(`M${P.tl[0]},${P.tl[1]} L${P.tl[2]},${P.tl[1]} L${P.tl[2]},${P.tl[3]} L${P.tl[0]},${P.tl[3]} Z`)}" fill="#c4231b"/></g>
+ <rect x="${ex0}" y="${Y(P.eng[1])}" width="${ex1-ex0}" height="${Y(P.eng[0])-Y(P.eng[1])}" rx="5" fill="none" stroke="#d72a1f" stroke-width="3" stroke-dasharray="6 5"/>
+ ${wheel(rx)}${wheel(fx)}
+ <g font-family="Noto Sans JP, sans-serif" font-size="18" font-weight="700" fill="#f4f5f6">
+ ${lab((ex0+ex1)/2,Y(1)-14>18?Math.max(20,Y(P.eng[1])-12):20,'エンジン')}
+ ${lab(drv,G+26,'駆動輪','#ffb4ab')}${lab(oth,G+26,awd?'駆動輪':'タイヤ',awd?'#ffb4ab':'')}
+ ${lab((rx+fx)/2,G+26,'変速機')}</g>
+ <text x="12" y="22" font-family="Noto Sans JP, sans-serif" font-size="14" fill="#b9bec5">全長${car.Lm}mm・全高${car.Hm}mm（全車同じ縮尺）</text>`;
+}
+
+function line(svg,series,opt){
+ const w=svg.clientWidth||600,h=260,pl=46,pr=opt.pr||12,pt=12,pb=34;
+ svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
+ const X=x=>pl+(x-opt.x0)/(opt.x1-opt.x0)*(w-pl-pr),Y=(y,ax)=>pt+(1-y/(ax||opt.y1))*(h-pt-pb);
+ let o='';
+ for(const v of opt.xt){o+=`<line x1="${X(v)}" y1="${pt}" x2="${X(v)}" y2="${h-pb}" stroke="var(--rule)"/><text x="${X(v)}" y="${h-pb+18}" text-anchor="middle">${v}</text>`}
+ for(const v of opt.yt){o+=`<line x1="${pl}" y1="${Y(v)}" x2="${w-pr}" y2="${Y(v)}" stroke="var(--rule)"/><text x="${pl-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`}
+ if(opt.yt2)for(const v of opt.yt2){o+=`<text x="${w-pr+6}" y="${Y(v,opt.y2)+4}">${v}</text>`}
+ o+=`<text x="${w-pr}" y="${h-4}" text-anchor="end">${esc(opt.xl)}</text>`;
+ for(const s of series){const d=s.p.filter(p=>p[0]>=opt.x0&&p[0]<=opt.x1).map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+','+Y(Math.min(p[1],s.ax||opt.y1),s.ax).toFixed(1)).join('');
+  o+=`<path d="${d}" fill="none" stroke="${s.c}" stroke-width="${s.w||2.5}" ${s.dash?'stroke-dasharray="5 5"':''}/>`}
+ svg.innerHTML=o;
+}
+
+function fmtD(cur,base,unit,better,dig){const d=cur-base;if(Math.abs(d)<(dig?.05:.5))return['標準と同じ',''];
+ const s=(d>0?'+':'−')+Math.abs(d).toFixed(dig)+unit;return['標準比 '+s,(better==='low'?d<0:d>0)?'up':'dn']}
+
+function render(){
+ const car=st.car?by(CARS,st.car):null;
+ $('carMk').innerHTML=(st.cmk?'':'<option value="" selected>メーカーを選んでください</option>')+mks(CARS).slice(1).map(m=>`<option${m===st.cmk?' selected':''}>${esc(m)}</option>`).join('');
+ $('catW').hidden=$('tabs').hidden=!st.cmk;$('genW').hidden=!car;
+ for(const el of document.querySelectorAll('[data-need]'))el.hidden=!car;
+ if(!st.cmk){$('tabs').innerHTML='';return}
+ const inMk=CARS.filter(c=>c.mk===st.cmk);
+ $('carCat').innerHTML=['すべて',...new Set(inMk.map(c=>c.cat))].map(k=>`<option value="${esc(k)}"${k===st.cat?' selected':''}>${k==='すべて'?'すべての種類':esc(k)}</option>`).join('');
+ const vis=inMk.filter(c=>st.cat==='すべて'||c.cat===st.cat);
+ const models=[...new Map(vis.map(c=>[c.mk+'|'+c.model,c])).values()];
+ $('tabs').innerHTML=models.map(c=>`<button type="button" data-c="${c.id}" aria-pressed="${!!car&&c.mk===car.mk&&c.model===car.model}">${esc(c.model)}</button>`).join('');
+ if(!car)return;
+ const sameM=CARS.filter(c=>c.mk===car.mk&&c.model===car.model),gens=[...new Set(sameM.map(c=>c.gen||'現行'))];
+ $('carGen').innerHTML=gens.map(g=>`<option${g===(car.gen||'現行')?' selected':''}>${esc(g)}</option>`).join('');$('carGen').disabled=gens.length<2;
+ $('grades').innerHTML=sameM.filter(c=>(c.gen||'現行')===(car.gen||'現行')).map(c=>`<button type="button" data-c="${c.id}" aria-pressed="${c.id===st.car}">${esc(c.gr)}・${esc(c.yr)}</button>`).join('');
+ $('engMk').innerHTML=mkOpt(ENG,st.emk);$('gbMk').innerHTML=mkOpt(GB,st.gmk);$('tireMk').innerHTML=mkOpt(TY,st.tmk);
+ $('engDec').innerHTML=decOpt(ENG,st.emk,st.edec);$('gbDec').innerHTML=decOpt(GB,st.gmk,st.gdec);$('tireDec').innerHTML=decOpt(TY,st.tmk,st.tdec);
+ const flt=(a,m,cur)=>{const d=a===ENG?st.edec:a===TY?st.tdec:st.gdec;return a.filter(x=>inSel(x,m,d)||x.id===cur)};
+ $('eng').innerHTML=flt(ENG,st.emk,st.eng).map(e=>`<option value="${e.id}"${e.id===st.eng?' selected':''}>${e.ps}PS｜${esc(e.mk+' '+e.nm)}｜${esc(e.car)}・${esc(e.yr)}${e.id===car.eng?'（純正）':''}</option>`).join('');
+ {const ee=by(ENG,st.eng);$('gb').disabled=!!ee.el;}
+ $('gb').innerHTML=flt(GB.filter(g=>!g.el||by(ENG,st.eng).el),st.gmk,st.gb).map(g=>`<option value="${g.id}"${g.id===st.gb?' selected':''}>1速${g.g1.toFixed(1)}｜${esc(g.nm)}｜${esc(g.car)}・${esc(g.yr)}${g.id===car.gb?'（純正）':''}</option>`).join('');
+ $('tire').innerHTML=flt(TY,st.tmk,st.ty).map(t=>`<option value="${t.id}"${t.id===st.ty?' selected':''}>グリップ${t.mu.toFixed(2)}｜${esc(t.nm)}｜${esc(t.k)}・${esc(t.yr)}発売</option>`).join('');
+ $('light').value=st.light;$('lv').textContent=st.light+' kg';
+ $('car').innerHTML=body(car);
+ {const e=by(ENG,st.eng),g=by(GB,st.gb),t=by(TY,st.ty);
+ $('eshape').innerHTML=eshape(e);
+ const dl=a=>a.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+ $('einfo').innerHTML=dl([['型式',e.mk+' '+e.nm],['もとの車種',e.car],['年式',e.yr+'（諸元の資料）'],['形式',form(e)],['排気量',e.L],...(e.el?[['システム最高出力',`${e.kw}kW（${e.ps}PS）${e.sysAp?'（概算）':''}`],[e.tqAp?'発進トルク（概算）':'モーター最大トルク',`${e.tq}N・m${e.tqAp?'（エンジン＋モーターの合計）':''}`],['エンジン',e.etxt||'—']]:[['最高出力',`${e.kw}kW（${e.ps}PS）/${e.pr}rpm`],['最大トルク',`${e.tq}N・m/${e.t1===e.t2?e.t1:e.t1+'〜'+e.t2}rpm`],['リッター当たり',litre(e)],['レッドゾーン',`約${red(e)}rpm（概算）`]]),...(e.bat?[['駆動用バッテリー',`総電力量 ${e.bat}kWh`],['重さ',`約${e.kg}kg（モーター約${e.mkg}kg＋バッテリー約${e.kg-e.mkg}kg、概算）`]]:[['重さ',`約${e.kg}kg（概算）`]])]);
+ $('ginfo').innerHTML=dl([['種類',g.nm],['もとの車種',g.car],['年式',g.yr],['段数',g.n],['変速比',g.cvt?(g.rng||`総減速比 約${g.lo}〜${g.hi}（概算）`):g.r.map(x=>x.toFixed(3)).join(' / ')+(g.ap?'（概算）':'')],['最終減速比',g.cvt?'—':g.fdTxt||g.fd.toFixed(3)],['1速の総減速比',g.g1.toFixed(2)+(g.cvt?'（概算）':'')],['受け止められるトルク',isFinite(g.cap)?`約${g.cap}N・m（概算）`:'—']]);
+ $('tinfo').innerHTML=dl([['銘柄',t.nm],['種類',t.k],['サイズ',car.tire+'（車の標準）'],['グリップ係数',t.mu.toFixed(2)+'（概算）'],['転がり抵抗係数',t.crr.toFixed(4)+'（概算）']]);}
+ const cur=sim(st),base=sim({car:car.id,eng:car.eng,gb:car.gb,ty:car.ty,light:0});
+ const pwr=x=>x.m/x.e.ps;
+ const same=st.eng===car.eng&&st.gb===car.gb&&st.ty===car.ty&&!st.light;
+ const t1=cur.t100,t0=base.t100;
+ $('verdict').textContent=same?`${car.nm}（${car.sub}）の標準構成：0-100km/h ${t1?t1.toFixed(1)+'秒':'届かず'}`:
+  (t1&&t0?`${cur.e.nm}を載せた${car.nm}は、0-100km/hが${Math.abs(t0-t1).toFixed(1)}秒${t1<t0?'速く':'遅く'}なります`:`${cur.e.nm}を載せた${car.nm}の計算結果`);
+ const F=[
+  ['0-100km/h加速',t1?t1.toFixed(1):'—','秒',t1&&t0?fmtD(t1,t0,'秒','low',1):['',''],1],
+  ['最高速（計算値）',cur.vmax.toFixed(0),'km/h',fmtD(cur.vmax,base.vmax,'km/h','high',0)],
+  ['パワーウェイトレシオ',pwr(cur).toFixed(2),'kg/PS',fmtD(pwr(cur),pwr(base),'kg/PS','low',2)],
+  ['最高出力',cur.e.ps,'PS',fmtD(cur.e.ps,base.e.ps,'PS','high',0)],
+  ['最大トルク',cur.e.tq,'N・m',fmtD(cur.e.tq,base.e.tq,'N・m','high',0)],
+  ['車重（運転者込み）',Math.round(cur.m),'kg',fmtD(cur.m,base.m,'kg','low',0)]];
+ $('figs').innerHTML=F.map(f=>`<div class="fig${f[4]?' main':''}"><div class="k">${esc(f[0])}</div><div class="num">${esc(f[1])}<small>${esc(f[2])}</small></div><div class="d ${f[3][1]}">${esc(f[3][0])}</div></div>`).join('');
+ const ym=Math.ceil(Math.max(...cur.tr.map(p=>p[1]),...base.tr.map(p=>p[1]))/50)*50;
+ line($('acc'),[{p:base.tr,c:'var(--sub)'},{p:cur.tr,c:'var(--acc)',w:3}],{x0:0,x1:30,y1:ym,xt:[0,5,10,15,20,25,30],yt:Array.from({length:ym/50+1},(_,i)=>i*50),xl:'秒 → km/h'});
+ const e=cur.e,b=base.e,curve=(x,k)=>{const p=[];for(let r=1000;r<=red(x);r+=100){const T=tq(x,r);p.push([r,k?T*r*W/735.5:T])}return p};
+ const mr=Math.ceil(Math.max(red(e),red(b))/1000)*1000;
+ const yp=Math.ceil(Math.max(e.ps,b.ps)*1.1/100)*100,yq=Math.ceil(Math.max(e.tq,b.tq)*1.15/100)*100;
+ line($('crv'),[{p:curve(b,1),c:'var(--acc)',dash:1,w:1.5,ax:yp},{p:curve(b,0),c:'var(--ink)',dash:1,w:1.5,ax:yq},{p:curve(e,1),c:'var(--acc)',w:3,ax:yp},{p:curve(e,0),c:'var(--ink)',w:3,ax:yq}],
+  {x0:1000,x1:mr,y1:yp,y2:yq,pr:46,xt:Array.from({length:mr/1000},(_,i)=>(i+1)*1000).filter(v=>v<=mr),yt:Array.from({length:5},(_,i)=>Math.round(yp*i/4)),yt2:Array.from({length:5},(_,i)=>Math.round(yq*i/4)),xl:'rpm（左 PS／右 N・m）'});
+}
+
+function tables(){
+ $('etab').tBodies[0].innerHTML=ENG.map(e=>`<tr><td><b>${esc(e.mk+' '+e.nm)}</b></td><td>${esc(e.car)}・${esc(e.yr)}</td><td>${esc(form(e))}</td><td class="n">${esc(e.L)}</td><td class="n">${e.kw}kW（${e.ps}PS）${e.el?'（システム）':'/'+e.pr+'rpm'}</td><td class="n">${e.tq}N・m${e.el?'（モーター）':'/'+(e.t1===e.t2?e.t1:e.t1+'〜'+e.t2)+'rpm'}</td><td class="n">約${e.kg}kg</td></tr>`).join('');
+ $('gtab').tBodies[0].innerHTML=GB.map(g=>`<tr><td><b>${esc(g.nm)}</b></td><td>${esc(g.car)}・${esc(g.yr)}</td><td>${esc(g.n)}</td><td class="n">${g.g1.toFixed(2)}${g.cvt?'（概算）':''}</td><td class="n">${g.cvt?'—':esc(g.fdTxt||g.fd.toFixed(3))}</td></tr>`).join('');
+ $('ttab').tBodies[0].innerHTML=TY.map(t=>`<tr><td><b>${esc(t.nm)}</b></td><td>${esc(t.yr)}</td><td>${esc(t.k)}</td><td class="n">${t.mu.toFixed(2)}</td><td class="n">${t.crr.toFixed(4)}</td></tr>`).join('');
+ $('src').innerHTML=SRC.map(s=>`<li><a href="${esc(s[1])}" target="_blank" rel="noopener">${esc(s[0])}</a></li>`).join('');
+}
+
+const GLOBAL_BEST={v:2.46,cfg:{car:'mazda2',eng:'l545',gb:'wrxcvt',ty:'a052',light:0}};
+const GRP={'レクサス':'トヨタ','メルセデス・ベンツ':'メルセデスAMG','アウディ':'フォルクスワーゲン','ランボルギーニ':'フォルクスワーゲン'};const grp=m=>GRP[m]||m;
+const FUN=[
+ ['N-BOXにGT-Rのエンジン',{car:'nbox',eng:'vr38'}],
+ ['ハチロクに2JZ',{car:'ae86',eng:'2jz'}],
+ ['ジムニーにレクサスのV8',{car:'jimny',eng:'2urgse'}],
+ ['ランクルにN-BOXのエンジン',{car:'lc300',eng:'s07bna'}],
+ ['ロータリーのS2000',{car:'s2k',eng:'13b'}],
+ ['ゴルフにポルシェのエンジン',{car:'golf',eng:'p992'}],
+ ['アルファードにGT-Rのエンジン',{car:'alph',eng:'vr38'}],
+ ['コペンにS2000のエンジン',{car:'copen',eng:'f20c',gb:'s2kmt'}],
+ ['R32にR34のエンジン',{car:'r32',eng:'rb26'}]];
+function apply(p,msg){const c=by(CARS,p.car);Object.assign(st,{car:p.car,eng:p.eng||c.eng,gb:p.gb||c.gb,ty:p.ty||c.ty,light:p.light||0,cmk:c.mk,cat:'すべて'});fixGb();partSel();save();render();$('preMsg').textContent=msg||'切り替えました。'}
+function best(carId,flt,key){let b=null;const c=by(CARS,carId);
+ const E=ENG.filter(e=>flt.e(e,c)).sort((x,y)=>y.ps-x.ps).slice(0,12),G=GB.filter(g=>flt.g(g,c));
+ const TT=[...TY].sort(key==='vmax'?(x,y)=>x.crr-y.crr:(x,y)=>y.mu-x.mu).slice(0,2);
+ for(const e of E)for(const g of G){if(!!e.el!==!!g.el)continue;for(const t of TT){const cfg={car:carId,eng:e.id,gb:g.id,ty:t.id,light:0};
+  if(key==='vmax'){const r=sim(cfg,'vmax');if(!b||r.vmax>b.v)b={v:r.vmax,cfg}}
+  else{const r=sim(cfg,'fast');if(r.t100&&(!b||r.t100<b.v))b={v:r.t100,cfg}}}}
+ return b}
+const ALL={e:()=>1,g:()=>1},SAME={e:(e,c)=>grp(e.mk)===grp(c.mk),g:(g,c)=>grp(g.mk)===grp(c.mk)};
+const label=b=>{const e=by(ENG,b.cfg.eng),g=by(GB,b.cfg.gb),t=by(TY,b.cfg.ty);return `${e.mk} ${e.nm}＋${g.car}の${g.nm}＋${t.nm}`};
+function runCalc(btn,fn){for(const x of document.querySelectorAll('.pre button'))x.disabled=true;$('preMsg').textContent='計算しています…';
+ setTimeout(()=>{try{fn()}finally{for(const x of document.querySelectorAll('.pre button'))x.disabled=false}},30)}
+function presets(){
+ const calc=[
+  ['この車で一番速い組み合わせ',()=>{const b=best(st.car,ALL,'t100');apply(b.cfg,`${by(CARS,st.car).nm}で0-100km/hが一番速いのは、${label(b)}で${b.v.toFixed(2)}秒です。`)}],
+  ['同じメーカーの部品だけで一番速い',()=>{const c=by(CARS,st.car);const b=best(st.car,SAME,'t100');if(!b){$('preMsg').textContent='同じメーカーの部品が足りず、組み合わせを作れませんでした。';return}apply(b.cfg,`${c.mk}の部品だけで組んだ${c.nm}の最速は、${label(b)}で${b.v.toFixed(2)}秒です。タイヤはどのメーカーからでも選んでいます。`)}],
+  ['この車で最高速が一番出る組み合わせ',()=>{const b=best(st.car,ALL,'vmax');apply(b.cfg,`${by(CARS,st.car).nm}で最高速が一番出るのは、${label(b)}で約${b.v.toFixed(0)}km/hです。`)}],
+  ['全車種で一番速い組み合わせ',()=>{const w=GLOBAL_BEST;apply(w.cfg,`全車種で0-100km/hが一番速いのは、${by(CARS,w.cfg.car).nm}に${label(w)}を付けた組み合わせで${w.v.toFixed(2)}秒です。軽い4WD車に強力なエンジンと一番グリップの高いタイヤを付けると、タイヤが滑らない限界で頭打ちになり、ハスラーやタント、フロンクスなども同じ2.46秒になります（全車種を試すと時間がかかるので、ページを作ったときに計算した結果です）。`)}]];
+ $('pre').innerHTML=calc.map((p,i)=>`<button type="button" class="calc" data-k="${i}">${esc(p[0])}</button>`).join('')+FUN.map((p,i)=>`<button type="button" data-f="${i}">${esc(p[0])}</button>`).join('');
+ $('pre').onclick=ev=>{const b=ev.target.closest('button');if(!b)return;if(b.dataset.k!=null&&+b.dataset.k<3&&!st.car){$('preMsg').textContent='このボタンは、先に車のメーカーと車種を選ぶと使えます。';return}if(b.dataset.k!=null)runCalc(b,calc[+b.dataset.k][1]);else{const f=FUN[+b.dataset.f];apply(f[1],`「${f[0]}」に切り替えました。`)}};
+}
+function fixGb(){const e=by(ENG,st.eng),g=by(GB,st.gb);if(e.el&&!g.el)st.gb='eunit';else if(!e.el&&g.el){const c=by(CARS,st.car);st.gb=c.gbAlt||'gr86at'}}
+function setCar(id){const c=by(CARS,id);Object.assign(st,{car:id,cmk:c.mk,eng:c.eng,gb:c.gb,ty:c.ty,light:0});partSel();save();render()}
+function save(){window.claude?.hot?.snapshot?.(()=>st)}
+$('tabs').addEventListener('click',ev=>{const b=ev.target.closest('button[data-c]');if(b)setCar(b.dataset.c)});
+$('grades').addEventListener('click',ev=>{const b=ev.target.closest('button[data-c]');if(b)setCar(b.dataset.c)});
+const pickCar=()=>{const c=st.car&&by(CARS,st.car);if(c&&!(c.mk===st.cmk&&(st.cat==='すべて'||c.cat===st.cat)))st.car='';save();render()};
+$('carMk').addEventListener('change',ev=>{st.cmk=ev.target.value;st.cat='すべて';pickCar()});
+$('carCat').addEventListener('change',ev=>{st.cat=ev.target.value;pickCar()});
+$('carGen').addEventListener('change',ev=>{const car=by(CARS,st.car);const f=CARS.find(c=>c.mk===car.mk&&c.model===car.model&&(c.gen||'現行')===ev.target.value);if(f)setCar(f.id)});
+const partPick=(a,m,d,cur,key)=>{const l=a.filter(x=>inSel(x,m,d));if(l.length&&!l.some(x=>x.id===cur))st[key]=l[0].id};
+$('engMk').addEventListener('change',ev=>{st.emk=ev.target.value;st.edec='すべて';partPick(ENG,st.emk,st.edec,st.eng,'eng');fixGb();save();render()});
+$('engDec').addEventListener('change',ev=>{st.edec=ev.target.value;partPick(ENG,st.emk,st.edec,st.eng,'eng');fixGb();save();render()});
+const gbList=()=>GB.filter(g=>!g.el||by(ENG,st.eng).el);
+$('gbMk').addEventListener('change',ev=>{st.gmk=ev.target.value;st.gdec='すべて';partPick(gbList(),st.gmk,st.gdec,st.gb,'gb');save();render()});
+$('gbDec').addEventListener('change',ev=>{st.gdec=ev.target.value;partPick(gbList(),st.gmk,st.gdec,st.gb,'gb');save();render()});
+$('tireMk').addEventListener('change',ev=>{st.tmk=ev.target.value;st.tdec='すべて';partPick(TY,st.tmk,st.tdec,st.ty,'ty');save();render()});
+$('tireDec').addEventListener('change',ev=>{st.tdec=ev.target.value;partPick(TY,st.tmk,st.tdec,st.ty,'ty');save();render()});
+$('eng').addEventListener('change',ev=>{st.eng=ev.target.value;fixGb();save();render()});
+$('gb').addEventListener('change',ev=>{st.gb=ev.target.value;save();render()});
+$('tire').addEventListener('change',ev=>{st.ty=ev.target.value;save();render()});
+$('light').addEventListener('input',ev=>{st.light=+ev.target.value;save();render()});
+$('reset').addEventListener('click',()=>setCar(st.car));
+const ro=new ResizeObserver(()=>render());
+function start(d){if(d&&d.car&&by(CARS,d.car))st=Object.assign(st,d);else if(d&&d.cmk&&CARS.some(c=>c.mk===d.cmk))st.cmk=d.cmk;
+ if(st.car){const c=by(CARS,st.car);st.cmk=c.mk;if(!by(ENG,st.eng)||!by(GB,st.gb)||!by(TY,st.ty))Object.assign(st,{eng:c.eng,gb:c.gb,ty:c.ty});if(!st.edec||st.emk==='すべて'&&st.edec==='すべて')partSel()}
+ if(!['すべて',...new Set(CARS.filter(c=>c.mk===st.cmk).map(c=>c.cat))].includes(st.cat))st.cat='すべて';
+ tables();presets();render();ro.observe($('acc'))}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
