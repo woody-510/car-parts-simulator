@@ -155,7 +155,7 @@ ul{margin:0;padding-left:1.2em}li{margin-bottom:6px;max-width:75ch}
 <section class="band soft" style="padding-block:20px">
  <div class="in">
   <h2 style="font-size:24px;margin-bottom:8px">遊ぶ</h2>
-  <div class="ptabs" role="tablist" id="ptabs"><button type="button" role="tab" data-t="find">最速を探す</button><button type="button" role="tab" data-t="rank">ランキング</button><button type="button" role="tab" data-t="quiz">どっちが速い？</button><button type="button" role="tab" data-t="fun">面白い組み合わせ・ガチャ</button></div>
+  <div class="ptabs" role="tablist" id="ptabs"><button type="button" role="tab" data-t="find">最速を探す</button><button type="button" role="tab" data-t="rank">ランキング</button><button type="button" role="tab" data-t="duel">ゼロヨン対決</button><button type="button" role="tab" data-t="quiz">どっちが速い？</button><button type="button" role="tab" data-t="fun">面白い組み合わせ・ガチャ</button></div>
   <div id="pp-find" class="ppanel"><div class="pgrid">
    <div class="pcard"><h3>条件を選んで最速の組み合わせを探す</h3><p class="note" id="pFor"></p>
     <label>車の選び方<select id="pMode"><option value="cur">今選んでいる車</option><option value="pick">車を自分で選ぶ</option><option value="all">車も含めて探す</option></select></label>
@@ -182,6 +182,17 @@ ul{margin:0;padding-left:1.2em}li{margin-bottom:6px;max-width:75ch}
    </div>
    <p class="note" id="rkNote" style="margin:4px 0 8px"></p>
    <table class="stack" id="rkTab"><thead><tr><th>順位</th><th>車</th><th>組み合わせ</th><th>結果</th><th></th></tr></thead><tbody></tbody></table>
+  </div>
+  <div id="pp-duel" class="ppanel" hidden>
+   <p class="note" style="margin:0 0 8px">今の組み合わせと、選んだ相手が400mを同時にスタートします。相手は標準構成か、今と同じ部品を付けた状態を選べます。</p>
+   <div class="rkctl">
+    <label>相手の車のメーカー<select id="duMk"></select></label>
+    <label>相手の車<select id="duCar"></select></label>
+    <label>相手の部品<select id="duPart"><option value="std">相手の標準構成</option><option value="same">今と同じ部品</option></select></label>
+    <div><button type="button" class="go" id="duRun">スタート</button></div>
+   </div>
+   <p id="duMsg" style="font-weight:700;margin:6px 0" aria-live="polite"></p>
+   <svg class="ch" id="duCh" viewBox="0 0 640 260" role="img" aria-label="ゼロヨン対決の進み方"></svg>
   </div>
   <div id="pp-quiz" class="ppanel" hidden>
    <p class="note" style="margin:0">ランダムな2台のうち、0-100km/hが速いと思う方を押してください。答えは計算値です。</p>
@@ -1222,7 +1233,7 @@ function sim(c,mode){
  const goal=c.goal||{};if(mode==='to'&&goal.v&&goal.v>vmaxF()-.5)return{t:null};
  let v=goal.v0?goal.v0/3.6:0,tm=0,k=0,sh=0,t100=null,t60=null,t200=null,t400=null,t1000=null,x=0,tr=[[0,0]];const dt=.01;
  if(goal.v0&&!g.cvt){let bf=-1;Gs.forEach((G,i)=>{const f=F(v,G,0);if(f>bf){bf=f;k=i}})}
- const N=mode==='to'?12000:7000;
+ const N=mode==='to'?12000:7000,XT=[[0,0,0]];
  for(let s=0;s<N;s++){
   let f=0;
   if(sh>0){sh-=dt}
@@ -1233,6 +1244,7 @@ function sim(c,mode){
   const acc=(f-res(v))/(m*1.05);
   v=Math.max(0,v+acc*dt);tm+=dt;x+=v*dt;
   if(mode==='to'){if(goal.v&&v>=goal.v/3.6||goal.x&&x>=goal.x)return{t:tm-0};continue}
+  if(mode==='xt'){if(s%5===4)XT.push([tm,x,v*3.6]);if(x>=(goal.x||400)||tm>60)return{xt:XT,t:x>=(goal.x||400)?tm:null};continue}
   if(!t60&&v>=60/3.6)t60=tm;if(!t100&&v>=100/3.6)t100=tm;if(!t200&&v>=200/3.6)t200=tm;if(!t400&&x>=400)t400=tm;if(!t1000&&x>=1000)t1000=tm;
   if(mode==='fast'&&t100)return{t100};if(mode==='fast'&&tm>40)return{t100:null};
   if(s%10===9&&tm<=30)tr.push([tm,v*3.6]);
@@ -1482,7 +1494,7 @@ const better=(m,a,b)=>b==null||(a!=null&&(HIGH.has(m)?a>b:a<b));
 const fmtM=(m,v)=>v==null?'届かず':m==='vmax'?Math.round(v)+'km/h':v.toFixed(2)+MET[m][1];
 const metOpt=v=>Object.entries(MET).map(([k,x])=>`<option value="${k}"${k===v?' selected':''}>${esc(x[0])}</option>`).join('');
 const decOpts=(arr,v)=>['すべて',...[...new Set(arr.map(dec))].filter(d=>d!=='年代不明').sort().reverse()].map(d=>`<option value="${esc(d)}"${d===v?' selected':''}>${d==='すべて'?'すべて':esc(d)}</option>`).join('');
-function tabsUI(){const t=st.ptab||'find';for(const b of $('ptabs').querySelectorAll('button'))b.setAttribute('aria-selected',String(b.dataset.t===t));for(const k of ['find','rank','quiz','fun'])$('pp-'+k).hidden=k!==t;if(t==='quiz'&&!quiz)newQuiz()}
+function tabsUI(){const t=st.ptab||'find';for(const b of $('ptabs').querySelectorAll('button'))b.setAttribute('aria-selected',String(b.dataset.t===t));for(const k of ['find','rank','duel','quiz','fun'])$('pp-'+k).hidden=k!==t;if(t==='duel')duelUI();if(t==='quiz'&&!quiz)newQuiz()}
 $('ptabs').addEventListener('click',ev=>{const b=ev.target.closest('button[data-t]');if(!b)return;st.ptab=b.dataset.t;tabsUI();save()});
 function rankUI(){const k=st.rkk||'std';st.rkk=k;$('rkKind').value=k;$('rkM').innerHTML=metOpt(st.rkm||'t100');
  st.rkmk=st.rkmk||'すべて';st.rkcat=st.rkcat||'すべて';st.rkdec=st.rkdec||'すべて';st.rkpm=st.rkpm||'すべて';st.rked=st.rked||'すべて';
@@ -1518,6 +1530,28 @@ let RK=[];
 $('rkRun').addEventListener('click',runRank);
 for(const [id,key] of [['rkKind','rkk'],['rkM','rkm'],['rkMk','rkmk'],['rkCat','rkcat'],['rkDec','rkdec'],['rkPm','rkpm'],['rkEd','rked']])$(id).addEventListener('change',ev=>{st[key]=ev.target.value;if(key==='rkmk')st.rkcat='すべて';rankUI();save()});
 $('rkTab').addEventListener('click',ev=>{const b=ev.target.closest('button[data-r]');if(!b)return;const r=RK[+b.dataset.r];if(r){apply(r.cfg,`ランキング${+b.dataset.r+1}位の組み合わせに切り替えました。`);window.scrollTo({top:0,behavior:'smooth'})}});
+// duel
+function duelUI(){const car=st.car&&by(CARS,st.car);st.dumk=st.dumk||(car?car.mk:'トヨタ');
+ $('duMk').innerHTML=mks(CARS).slice(1).map(m=>`<option${m===st.dumk?' selected':''}>${esc(m)}</option>`).join('');
+ const l=CARS.filter(c=>c.mk===st.dumk);if(!l.some(c=>c.id===st.ducar))st.ducar=l[0].id;
+ $('duCar').innerHTML=l.map(c=>`<option value="${c.id}"${c.id===st.ducar?' selected':''}>${esc(c.model+' '+c.gr)}</option>`).join('');
+ $('duPart').value=st.dupart||'std';$('duRun').disabled=!car;if(!car)$('duMsg').textContent='上で自分の車を選ぶと対決できます。'}
+$('duMk').addEventListener('change',ev=>{st.dumk=ev.target.value;duelUI();save()});
+$('duCar').addEventListener('change',ev=>{st.ducar=ev.target.value;save()});
+$('duPart').addEventListener('change',ev=>{st.dupart=ev.target.value;save()});
+$('duRun').addEventListener('click',()=>{if(!st.car)return;const me={car:st.car,eng:st.eng,gb:st.gb,ty:st.ty,light:st.light},oc=by(CARS,st.ducar);
+ const e=by(ENG,st.eng),op=st.dupart==='same'?{car:oc.id,eng:st.eng,gb:e.el?'eunit':(by(GB,st.gb).el?(oc.gbAlt||'gr86at'):st.gb),ty:st.ty,light:0}:{car:oc.id,eng:oc.eng,gb:oc.gb,ty:oc.ty,light:0};
+ const A=sim(Object.assign({},me,{goal:{x:400}}),'xt'),B=sim(Object.assign({},op,{goal:{x:400}}),'xt');
+ const at=(tr,t)=>{for(const p of tr)if(p[0]>=t)return p[1];return tr[tr.length-1][1]};
+ const ta=A.t,tb=B.t,mine=by(CARS,st.car).nm,their=oc.nm+(st.dupart==='same'?'（同じ部品）':'');
+ let msg;if(ta==null&&tb==null)msg='どちらも60秒以内に400mを走りきれませんでした。';
+ else if(tb==null||ta!=null&&ta<tb)msg=`あなたの勝ちです。${ta.toFixed(2)}秒でゴールし、そのとき${their}は${tb==null?'まだ':'あと'}${(400-at(B.xt,ta)).toFixed(0)}m手前でした（相手は${tb==null?'—':tb.toFixed(2)+'秒'}）。`;
+ else if(ta==null||tb<ta)msg=`${their}の勝ちです。相手は${tb.toFixed(2)}秒でゴールし、そのときあなたは${(400-at(A.xt,tb)).toFixed(0)}m手前でした（あなたは${ta==null?'—':ta.toFixed(2)+'秒'}）。`;
+ else msg=`同着です（${ta.toFixed(2)}秒）。`;
+ $('duMsg').textContent=msg;
+ const T=Math.max(ta||60,tb||60)*1.05;
+ line($('duCh'),[{p:B.xt.map(p=>[p[0],p[1]]),c:'var(--sub)'},{p:A.xt.map(p=>[p[0],p[1]]),c:'var(--acc)',w:3}],{x0:0,x1:Math.ceil(T),y1:400,xt:Array.from({length:Math.ceil(T/5)+1},(_,i)=>i*5).filter(v=>v<=Math.ceil(T)),yt:[0,100,200,300,400],xl:'秒 → 進んだ距離（m）'});
+ $('duCh').insertAdjacentHTML('beforeend',`<text x="70" y="20" fill="var(--acc)">● あなた：${esc(mine)}</text><text x="70" y="38" fill="var(--sub)">● 相手：${esc(their)}</text>`)});
 // quiz
 let quiz=null,qScore=[0,0];
 const pick=a=>a[Math.floor(Math.random()*a.length)];
