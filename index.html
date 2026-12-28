@@ -127,6 +127,58 @@ dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:0;f
 dt{color:var(--sub)}dd{margin:0;font-weight:500}
 ul{margin:0;padding-left:1.2em}li{margin-bottom:6px;max-width:75ch}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--sub)}.stack td:empty{display:none}}
+.gatop{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:520px}
+.gatop .go,.gabtns .go{font:700 16px "Noto Sans JP",sans-serif;min-height:50px;border-radius:10px;border:1px solid var(--acc);background:var(--acc);color:#fff;cursor:pointer}
+.gatop .ga10{background:linear-gradient(90deg,#b8860b,#d72a1f 55%,#8e44ad);border-color:transparent}
+.gatop .go:disabled,.gabtns .go:disabled{opacity:.45;cursor:not-allowed}
+.gacond{margin:12px 0 0;border:1px solid var(--rule);border-radius:10px;padding:10px 14px}
+.gacond summary{cursor:pointer;font-weight:700;min-height:28px}
+.gacond summary span{font-weight:400;color:var(--sub);font-size:13px;margin-inline-start:8px}
+.gacond .rkctl{margin-top:10px}
+.chk{display:flex!important;align-items:center;gap:8px;color:var(--ink)!important;font-size:14px!important;min-height:44px}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+.gamsg{font-weight:700;margin:12px 0 0;min-height:1.4em}
+.gahand{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0 8px}
+.gahand h3{margin:0;font:700 17px "Noto Sans JP",sans-serif;flex:1}
+.gahand h3 span{font-weight:400;color:var(--sub);font-size:13px;margin-inline-start:6px}
+.gacards{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.gcard{perspective:900px;min-height:236px}
+.gin{position:relative;min-height:236px;height:100%;transition:transform .55s cubic-bezier(.3,1.4,.5,1);transform-style:preserve-3d}
+.gcard.open .gin{transform:rotateY(180deg)}
+.gface{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:12px;border:3px solid var(--rc);padding:8px 10px;background:var(--bg);display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.gback{background:radial-gradient(circle at 50% 40%,var(--rc),#15181b 70%);align-items:center;justify-content:center;color:#fff;font:900 40px "Noto Sans JP",sans-serif;cursor:pointer}
+.gback small{font-size:12px;font-weight:700;opacity:.8}
+.gfront{transform:rotateY(180deg)}
+.gcard.new .gfront{box-shadow:0 0 0 2px var(--rc)}
+.r-N{--rc:#8f969e}.r-R{--rc:#3d8bd9}.r-SR{--rc:#d4a017}.r-SSR{--rc:#b04fd8}.r-LR{--rc:#ff4b3a}
+.gcard.r-LR .gface,.gcard.r-SSR .gface{border-image:linear-gradient(135deg,#ff4b3a,#ffb400,#3dd68c,#3d8bd9,#b04fd8) 1;border-radius:0}
+.gcard.open.r-LR .gfront::after,.gcard.open.r-SSR .gfront::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.55) 50%,transparent 70%);transform:translateX(-120%);animation:shine 1.4s .5s ease-out 2;pointer-events:none}
+@keyframes shine{to{transform:translateX(120%)}}
+.gcard.flash{animation:pop .6s}
+@keyframes pop{30%{transform:scale(1.08)}100%{transform:scale(1)}}
+.grar{display:flex;justify-content:space-between;align-items:center;font:900 15px "Noto Sans JP",sans-serif;color:var(--rc)}
+.grar b{font-size:12px;color:var(--sub);font-weight:700}
+.gpic{width:100%;height:62px;display:block}
+.gnm{font:700 13px/1.35 "Noto Sans JP",sans-serif}
+.gen{font-size:12px;color:var(--sub);line-height:1.35}
+.gt{font:800 22px "Noto Sans JP",sans-serif;margin-top:auto}
+.gt small{font-size:11px;color:var(--sub);font-weight:400;display:block}
+.gfront button{font:700 13px "Noto Sans JP",sans-serif;min-height:36px;border-radius:7px;border:1px solid var(--rule);background:none;color:var(--ink);cursor:pointer}
+.garace{margin-top:18px;border-top:2px solid var(--rule);padding-top:12px}
+.garace h3{margin:0 0 8px;font:700 17px "Noto Sans JP",sans-serif}
+.gabtns{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 10px}
+.gabtns .go{padding:0 22px}
+.track{display:flex;flex-direction:column;gap:3px}
+.lane{position:relative;height:34px;border-radius:6px;background:repeating-linear-gradient(90deg,rgba(127,127,127,.12) 0 10%,rgba(127,127,127,.04) 10% 20%);border-inline-end:4px solid var(--acc)}
+.lane i{position:absolute;inset-block:0;left:0;width:64px;display:flex;align-items:center;font-style:normal;transform:translateX(0)}
+.lane i svg{width:64px;height:30px}
+.lane span{position:absolute;inset-inline-start:70px;top:8px;font-size:12px;color:var(--sub);white-space:nowrap;pointer-events:none}
+.lane.done span{color:var(--ink);font-weight:700}
+.gares{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}
+.gares th,.gares td{border-bottom:1px solid var(--rule);padding:6px 4px;text-align:start;vertical-align:top}
+.gares td:first-child{font:800 16px "Noto Sans JP",sans-serif;width:3em}
+.gares tr.p1 td:first-child{color:#d4a017}.gares tr.p2 td:first-child{color:#8f969e}.gares tr.p3 td:first-child{color:#b87333}
+@media(prefers-reduced-motion:reduce){.gin{transition:none}.gcard.flash{animation:none}.gfront::after{display:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -155,7 +207,7 @@ ul{margin:0;padding-left:1.2em}li{margin-bottom:6px;max-width:75ch}
 <section class="band soft" style="padding-block:20px">
  <div class="in">
   <h2 style="font-size:24px;margin-bottom:8px">遊ぶ</h2>
-  <div class="ptabs" role="tablist" id="ptabs"><button type="button" role="tab" data-t="find">最速を探す</button><button type="button" role="tab" data-t="rank">ランキング</button><button type="button" role="tab" data-t="duel">ゼロヨン対決</button><button type="button" role="tab" data-t="quiz">どっちが速い？</button><button type="button" role="tab" data-t="fun">面白い組み合わせ・ガチャ</button></div>
+  <div class="ptabs" role="tablist" id="ptabs"><button type="button" role="tab" data-t="find">最速を探す</button><button type="button" role="tab" data-t="rank">ランキング</button><button type="button" role="tab" data-t="duel">ゼロヨン対決</button><button type="button" role="tab" data-t="quiz">どっちが速い？</button><button type="button" role="tab" data-t="gacha">ガチャ</button><button type="button" role="tab" data-t="fun">面白い組み合わせ</button></div>
   <div id="pp-find" class="ppanel"><div class="pgrid">
    <div class="pcard"><h3>条件を選んで最速の組み合わせを探す</h3><p class="note" id="pFor"></p>
     <label>車の選び方<select id="pMode"><option value="cur">上で選んでいる車</option><option value="pick">車を自分で選ぶ</option><option value="all">車も含めて探す</option></select></label>
@@ -200,12 +252,45 @@ ul{margin:0;padding-left:1.2em}li{margin-bottom:6px;max-width:75ch}
    <p id="qzMsg" style="margin:0 0 8px;font-weight:700" aria-live="polite"></p>
    <button type="button" class="btn go" id="qzNext" style="max-width:260px">次の問題</button>
   </div>
+  <div id="pp-gacha" class="ppanel" hidden>
+   <p class="note" style="margin:0 0 10px">車・エンジン・変速機・タイヤを、条件の中からランダムに組み合わせます。0-100km/hが速いほどレアです。出た車は「手持ち」に最大10台まで入り、その車どうしでレースができます。</p>
+   <div class="gatop"><button type="button" class="go" id="ga1">1回まわす</button><button type="button" class="go ga10" id="ga10">10連ガチャ</button></div>
+   <details class="gacond"><summary>ガチャの条件を変える<span id="gaCondSum"></span></summary>
+    <div class="rkctl">
+     <label>何をまわすか<select id="gaWhat"><option value="all">車も部品も</option><option value="car">車だけ（部品は純正）</option><option value="parts">部品だけ（上で選んだ車に付ける）</option></select></label>
+     <label>車のメーカー<select id="gaCmk"></select></label>
+     <label>車の種類<select id="gaCat"></select></label>
+     <label>車の年代<select id="gaCdec"></select></label>
+     <label>エンジンのメーカー<select id="gaPm"></select></label>
+     <label>エンジンの種類<select id="gaEk"></select></label>
+     <label>気筒数<select id="gaCyl"></select></label>
+     <label>エンジンを入れ替える確率<select id="gaSw"><option value="1">100%（いつも入れ替える）</option><option value=".7">70%</option><option value=".5">50%</option><option value=".3">30%</option><option value="0">0%（いつも純正）</option></select></label>
+     <label>変速機<select id="gaGb"><option value="rand">ランダム</option><option value="stock">車の純正（合わないときはランダム）</option></select></label>
+     <label>タイヤ<select id="gaTy"></select></label>
+     <label class="chk"><input type="checkbox" id="gaPity"> 10連はSR以上を1枚確定</label>
+     <label class="chk"><input type="checkbox" id="gaUniq"> 同じ車を2回出さない</label>
+    </div>
+    <button type="button" class="btn" id="gaReset">条件を元に戻す</button>
+   </details>
+   <p id="gaMsg" class="gamsg" aria-live="polite"></p>
+   <div class="gahand"><h3>手持ち<span id="gaCnt"></span></h3><button type="button" class="btn" id="gaSkip" hidden>全部めくる</button><button type="button" class="btn" id="gaClr">手持ちを空にする</button></div>
+   <div id="gaCards" class="gacards"></div>
+   <p class="note" id="gaDex"></p>
+   <div id="gaRace" class="garace" hidden>
+    <h3>手持ちの車でレース</h3>
+    <div class="rkctl">
+     <label>種目<select id="gaEv"></select></label>
+     <label>路面<select id="gaSf"><option value="dry">乾いた舗装</option><option value="wet">雨の舗装</option><option value="snow">雪の道</option><option value="ice">凍った道</option></select></label>
+     <label>坂<select id="gaSl"><option value="0">平らな道</option><option value=".05">上り坂（5%）</option><option value=".1">上り坂（10%）</option><option value=".2">急な上り坂（20%）</option></select></label>
+     <label>乗る人と荷物<select id="gaPp"><option value="0">運転する人だけ</option><option value="150">3人（＋150kg）</option><option value="300">5人（＋300kg）</option><option value="500">5人と荷物（＋500kg）</option></select></label>
+    </div>
+    <div class="gabtns"><button type="button" class="go" id="gaGo">レース開始</button><button type="button" class="btn" id="gaRnd">条件もガチャで決める</button><button type="button" class="btn" id="gaGp">グランプリ（5レースの合計）</button></div>
+    <div id="gaTrack" class="track"></div>
+    <div id="gaRes"></div>
+   </div>
+  </div>
   <div id="pp-fun" class="ppanel" hidden><div class="pgrid">
    <div class="pcard"><h3>面白い組み合わせ</h3><p class="note">押すと、その車と部品に切り替わります。</p><div class="pre fun" id="pre"></div></div>
-   <div class="pcard gacha"><h3>部品ガチャ</h3><p class="note">車・エンジン・変速機・タイヤをランダムに組み合わせます。しぼり込むと、その中から選びます。</p>
-    <label>車の種類<select id="gaCat"></select></label>
-    <label>エンジンのメーカー<select id="gaPm"></select></label>
-    <button type="button" class="go" id="gaRun">回す</button></div>
   </div></div>
   <p class="note" id="preMsg" style="margin:10px 0 0" aria-live="polite"></p>
  </div>
@@ -280,6 +365,7 @@ ul{margin:0;padding-left:1.2em}li{margin-bottom:6px;max-width:75ch}
    <li>日産のe-POWERはエンジンが発電だけを受け持ち、モーターで走ります。走行用モーターの出力とトルクで計算しています。エクストレイルのe-4ORCEはシステム出力が公表されていないので、前モーター＋後モーターの半分で見積もっています。</li>
    <li>ホンダのe:HEVは主にモーターで走る仕組みなので、走行用モーターの出力とトルク、モーター駆動時の減速比（第一×第二）で計算しています。</li>
    <li>電気自動車のパワーユニットの重さは、モーターの概算に駆動用バッテリーの重さを足しています。バッテリーの重さは、諸元の総電力量を、電池パック1kgあたり約0.16kWh（今の電気自動車のおおよその平均）で割った概算です。</li>
+   <li>ガチャのレースの路面は、タイヤのグリップに一般的な目安の倍率をかけた概算です（雨の舗装0.7倍、雪の道0.3倍、凍った道0.12倍）。坂は勾配に合わせて重さの分だけ力が要るとして計算しています。ガチャのレア度は、その組み合わせの0-100km/hで決めています（3秒以下LR、4秒以下SSR、6秒以下SR、9秒以下R、それより遅いとN）。</li>
    <li>運転者1名（75kg）を乗せた重さで計算し、最高速は速度リミッターなしの計算値です。</li>
    <li>80→120km/hの追い越し加速は、80km/hで一番力の出るギアに入っている状態から測っています（キックダウンにかかる時間は入れていません）。発進の最大加速度は、走り出した瞬間にタイヤが受け止められる力と駆動力の小さい方から出しています。</li>
   </ul>
@@ -1252,13 +1338,13 @@ function eshape(e){
 function sim(c,mode){
  const car=by(CARS,c.car),e=by(ENG,c.eng),g=by(GB,c.gb),t=by(TY,c.ty);
  const base=by(ENG,car.eng);
- const m=car.kg+(e.kg-base.kg)-c.light+75;
+ const m=car.kg+(e.kg-base.kg)-c.light+75+(c.add||0),mu=t.mu*(c.mus||1),sl=c.sl||0;
  const r=car.dia/2,R=red(e),L=Math.min(e.t1+500,4500);
  const Gs=g.el?[e.G||g.fd]:g.cvt?Array.from({length:40},(_,i)=>g.lo+(g.hi-g.lo)*i/39):g.ov||g.r.map(x=>x*g.fd);
  const F=(v,G,launch)=>{const rpm=v/r*G/W;if(rpm>R)return -1;return Math.min(tq(e,launch?Math.max(rpm,L):rpm),g.cap)*G*g.eta/r};
- const res=v=>t.crr*m*9.81+.6*car.cda*v*v;
- const hk=.18,Fmax=car.lay==='4WD'?t.mu*m*9.81*car.dr:car.lay==='FF'?t.mu*m*9.81*car.dr/(1+t.mu*hk):t.mu*m*9.81*car.dr/(1-t.mu*hk);
- const vmaxF=()=>{let vm=0;for(let v2=1;v2<120;v2+=.25){let ok=0;for(const G of Gs){const f=F(v2,G,0);if(f>=res(v2)){ok=1;break}}if(ok)vm=v2}return vm*3.6};
+ const res=v=>t.crr*m*9.81+.6*car.cda*v*v+m*9.81*sl;
+ const hk=.18,Fmax=car.lay==='4WD'?mu*m*9.81*car.dr:car.lay==='FF'?mu*m*9.81*car.dr/(1+mu*hk):mu*m*9.81*car.dr/(1-mu*hk);
+ const vmaxF=()=>{let vm=0;for(let v2=1;v2<120;v2+=.25){let ok=0;for(const G of Gs){const f=Math.min(F(v2,G,0),Fmax);if(f>=res(v2)){ok=1;break}}if(ok)vm=v2}return vm*3.6};
  if(mode==='vmax')return{vmax:vmaxF()};
  const G0=g.cvt?Math.max(...Gs.map(G=>F(0,G,1))):F(0,Gs[0],1),g0=Math.max(0,Math.min(G0,Fmax)-res(0))/(m*1.05)/9.81;
  if(mode==='g0')return{g0,m};
@@ -1526,7 +1612,7 @@ const better=(m,a,b)=>b==null||(a!=null&&(HIGH.has(m)?a>b:a<b));
 const fmtM=(m,v)=>v==null?'届かず':m==='vmax'?Math.round(v)+'km/h':v.toFixed(2)+MET[m][1];
 const metOpt=v=>Object.entries(MET).map(([k,x])=>`<option value="${k}"${k===v?' selected':''}>${esc(x[0])}</option>`).join('');
 const decOpts=(arr,v)=>['すべて',...[...new Set(arr.map(dec))].filter(d=>d!=='年代不明').sort().reverse()].map(d=>`<option value="${esc(d)}"${d===v?' selected':''}>${d==='すべて'?'すべて':esc(d)}</option>`).join('');
-function tabsUI(){const t=st.ptab||'find';for(const b of $('ptabs').querySelectorAll('button'))b.setAttribute('aria-selected',String(b.dataset.t===t));for(const k of ['find','rank','duel','quiz','fun'])$('pp-'+k).hidden=k!==t;if(t==='duel')duelUI();if(t==='quiz'&&!quiz)newQuiz()}
+function tabsUI(){const t=st.ptab||'find';for(const b of $('ptabs').querySelectorAll('button'))b.setAttribute('aria-selected',String(b.dataset.t===t));for(const k of ['find','rank','duel','quiz','gacha','fun'])$('pp-'+k).hidden=k!==t;if(t==='duel')duelUI();if(t==='quiz'&&!quiz)newQuiz();if(t==='gacha')gaDraw()}
 $('ptabs').addEventListener('click',ev=>{const b=ev.target.closest('button[data-t]');if(!b)return;st.ptab=b.dataset.t;tabsUI();save()});
 function rankUI(){const k=st.rkk||'std';st.rkk=k;
  {const c0=st.car&&by(CARS,st.car),e0=st.eng&&by(ENG,st.eng);
@@ -1598,11 +1684,107 @@ $('qz').addEventListener('click',ev=>{const b=ev.target.closest('button[data-q]'
  $('qzMsg').textContent=`${ok?'正解':'はずれ'}です。これまで ${qScore[0]}／${qScore[1]}問正解`});
 $('qzNext').addEventListener('click',newQuiz);
 // gacha
-function gachaUI(){st.gacat=st.gacat||'すべて';st.gapm=st.gapm||'すべて';
- $('gaCat').innerHTML=['すべて',...new Set(CARS.map(c=>c.cat))].map(x=>`<option value="${esc(x)}"${x===st.gacat?' selected':''}>${x==='すべて'?'すべての種類':esc(x)}</option>`).join('');$('gaPm').innerHTML=mkOpt(ENG,st.gapm)}
-$('gaCat').addEventListener('change',ev=>{st.gacat=ev.target.value;save()});$('gaPm').addEventListener('change',ev=>{st.gapm=ev.target.value;save()});
-$('gaRun').addEventListener('click',()=>{const c=pick(CARS.filter(x=>st.gacat==='すべて'||x.cat===st.gacat)),e=pick(ENG.filter(x=>st.gapm==='すべて'||x.mk===st.gapm)),g=e.el?'eunit':pick(GB.filter(x=>!x.el)).id,t=pick(TY).id;
- const cfg={car:c.id,eng:e.id,gb:g,ty:t,light:0},v=metric(cfg,'t100');apply(cfg,`ガチャの結果：${c.nm}に${e.mk} ${e.nm}を載せて、0-100km/hは${fmtM('t100',v)}です。`)});
+const RAR=[['LR',3,5],['SSR',4,4],['SR',6,3],['R',9,2],['N',1e9,1]],RORD={N:0,R:1,SR:2,SSR:3,LR:4};
+const rarOf=v=>v==null?'N':RAR.find(r=>v<=r[1])[0],stars=r=>'★'.repeat(RAR.find(x=>x[0]===r)[2]);
+const ekind=e=>e.bat?'電気':(e.el||/ハイブリッド/.test(e.ind||''))?'ハイブリッド':/ディーゼル/.test((e.ind||'')+e.nm+(e.car||''))?'ディーゼル':/ターボ|チャージャー|過給/.test(e.ind||'')?'ターボ・過給機つき':'自然吸気';
+const cylG=e=>!e.cyl?'モーターだけ':e.cyl<=3?'3気筒以下':e.cyl===4?'4気筒':e.cyl<=6?'5・6気筒':e.cyl===8?'8気筒':'10気筒以上';
+const GA0={what:'all',cmk:'すべて',cat:'すべて',cdec:'すべて',pm:'すべて',ek:'すべて',cyl:'すべて',sw:'.7',gb:'rand',ty:'rand',pity:true,uniq:false,ev:'t400',sf:'dry',sl:'0',pp:'0'};
+const SURF={dry:['乾いた舗装',1],wet:['雨の舗装',.7],snow:['雪の道',.3],ice:['凍った道',.12]},SLOPE={'0':'平らな道','.05':'上り坂（5%）','.1':'上り坂（10%）','.2':'急な上り坂（20%）'},PPL={'0':'運転する人だけ','150':'3人','300':'5人','500':'5人と荷物'};
+let gaTimers=[],gaAnim=0;
+const opts=(list,v,all)=>['すべて',...list].map(x=>`<option value="${esc(x)}"${x===v?' selected':''}>${x==='すべて'?all:esc(x)}</option>`).join('');
+const gaCars=()=>{const G=st.ga;return CARS.filter(c=>(G.cmk==='すべて'||c.mk===G.cmk)&&(G.cat==='すべて'||c.cat===G.cat)&&(G.cdec==='すべて'||dec(c)===G.cdec))};
+const gaEngs=()=>{const G=st.ga;return ENG.filter(e=>(G.pm==='すべて'||e.mk===G.pm)&&(G.ek==='すべて'||ekind(e)===G.ek)&&(G.cyl==='すべて'||cylG(e)===G.cyl))};
+function gachaUI(){st.ga=Object.assign({},GA0,st.ga);st.gaHand=st.gaHand||[];st.gaDex=st.gaDex||[];const G=st.ga;
+ $('gaWhat').value=G.what;$('gaCmk').innerHTML=mkOpt(CARS,G.cmk);$('gaCat').innerHTML=opts([...new Set(CARS.map(c=>c.cat))],G.cat,'すべての種類');
+ $('gaCdec').innerHTML=decOpts(CARS,G.cdec);$('gaPm').innerHTML=mkOpt(ENG,G.pm);
+ $('gaEk').innerHTML=opts(['自然吸気','ターボ・過給機つき','ディーゼル','ハイブリッド','電気'],G.ek,'すべての種類');
+ $('gaCyl').innerHTML=opts(['3気筒以下','4気筒','5・6気筒','8気筒','10気筒以上','モーターだけ'],G.cyl,'すべて');
+ $('gaSw').value=G.sw;$('gaGb').value=G.gb;$('gaTy').innerHTML=`<option value="rand">ランダム</option><option value="stock">車の純正</option>`+[...new Set(TY.map(t=>t.mk))].map(m=>`<option value="${esc(m)}">${esc(m)}のタイヤだけ</option>`).join('');$('gaTy').value=G.ty;
+ $('gaPity').checked=!!G.pity;$('gaUniq').checked=!!G.uniq;$('gaEv').innerHTML=metOpt(G.ev);$('gaSf').value=G.sf;$('gaSl').value=G.sl;$('gaPp').value=G.pp;
+ const nc=G.what==='parts'?(st.car?1:0):gaCars().length,ne=G.what==='car'?0:gaEngs().length,off=[G.cmk,G.cat,G.cdec,G.pm,G.ek,G.cyl].filter(x=>x!=='すべて').length+(G.what!=='all')+(G.sw!=='.7')+(G.gb!=='rand')+(G.ty!=='rand');
+ for(const k of ['gaCmk','gaCat','gaCdec'])$(k).disabled=G.what==='parts';for(const k of ['gaPm','gaEk','gaCyl','gaSw','gaGb'])$(k).disabled=G.what==='car';$('gaSw').disabled=G.what!=='all';
+ $('gaCondSum').textContent=`${off?`${off}つ変更・`:''}${G.what==='parts'?(st.car?by(CARS,st.car).nm+'に付ける':'先に上で車を選んでください'):`車 ${nc}台`}${G.what==='car'?'・部品は純正':`・エンジン ${ne}基から`}`;
+ const ok=nc>0&&(G.what==='car'||ne>0);$('ga1').disabled=$('ga10').disabled=!ok;if(!ok)$('gaMsg').textContent=G.what==='parts'&&!st.car?'「部品だけ」は、上で車を選んでから回せます。':'この条件に合う車かエンジンがありません。条件をゆるめてください。'}
+function gaRoll(){const G=st.ga,cur=st.car&&by(CARS,st.car);let cars=G.what==='parts'?[cur]:gaCars();
+ if(G.uniq&&G.what!=='parts'){const h=new Set(st.gaHand.map(x=>x.cfg.car));const f=cars.filter(c=>!h.has(c.id));if(f.length)cars=f}
+ const c=pick(cars),pool=gaEngs(),sw=G.what==='parts'?1:G.what==='car'?0:+G.sw;
+ const e=sw>0&&pool.length&&Math.random()<sw?pick(pool):by(ENG,c.eng),sg=by(GB,c.gb);
+ const gb=e.el?(e.id===c.eng&&sg.el?c.gb:'eunit'):(!sg.el&&(G.what==='car'||G.gb==='stock'||e.id===c.eng))?c.gb:pick(GB.filter(x=>!x.el)).id;
+ const tl=G.ty==='rand'?TY:G.ty==='stock'||G.what==='car'?[by(TY,c.ty)]:TY.filter(t=>t.mk===G.ty);
+ const cfg={car:c.id,eng:e.id,gb,ty:pick(tl.length?tl:TY).id,light:0},v=metric(cfg,'t100');return{cfg,v,r:rarOf(v)}}
+function gaPull(n){gaStop();const G=st.ga,res=[];for(let i=0;i<n;i++){if(G.uniq&&G.what!=='parts'){const h=new Set([...st.gaHand,...res].map(x=>x.cfg.car));res.push(gaRollU(h))}else res.push(gaRoll())}
+ let pity=false;if(n===10&&G.pity&&!res.some(x=>RORD[x.r]>=2)){for(let k=0;k<400;k++){const x=gaRoll();if(RORD[x.r]>=2){res[9]=x;pity=true;break}}}
+ const keep=n===10?[]:st.gaHand.slice(-(10-n));st.gaHand=[...keep,...res];
+ for(const x of res)if(!st.gaDex.includes(x.cfg.car))st.gaDex.push(x.cfg.car);
+ const best=res.reduce((a,b)=>better('t100',b.v,a.v)?b:a);if(best.v!=null&&(!st.gaBest||best.v<st.gaBest.v))st.gaBest={v:best.v,car:best.cfg.car,r:best.r};
+ save();gaDraw(keep.length);
+ const cnt=RAR.map(r=>[r[0],res.filter(x=>x.r===r[0]).length]).filter(x=>x[1]),bc=by(CARS,best.cfg.car);
+ gaEnd=`${n===10?'10連':'1回'}の結果：${cnt.map(([r,k])=>`${r} ${k}枚`).join('、')}${pity?'（SR以上の確定つき）':''}。一番速いのは${bc.nm}の${fmtM('t100',best.v)}です。`;
+ $('gaMsg').textContent=gaAnim?'めくっています…':gaEnd}
+let gaEnd='';
+function gaRollU(h){for(let k=0;k<30;k++){const x=gaRoll();if(!h.has(x.cfg.car))return x}return gaRoll()}
+function carPic(car,u,crop){const P=PROF[car.body],S=.12,G=272,Lp=car.Lm*S,Hp=car.Hm*S,x0=(640-Lp)/2,X=f=>x0+f*Lp,Y=f=>G-f*Hp;
+ const tf=d=>d.replace(/(-?[\d.]+),(-?[\d.]+)/g,(m,a,b)=>X(+a).toFixed(1)+','+Y(+b).toFixed(1));
+ const oh=car.Lm-car.wb,ro=oh*(1-P.fo),rx=X(ro/car.Lm),fx=X((ro+car.wb)/car.Lm),r=car.dia*1000/2*S,cy=G-r;
+ const wh=x=>`<circle cx="${x.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(r*1.14).toFixed(1)}" fill="#15181b"/><circle cx="${x.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(r*.6).toFixed(1)}" fill="#9aa1a9"/>`;
+ const vb=crop?`${(x0-6).toFixed(0)} ${(G-Hp-6).toFixed(0)} ${(Lp+12).toFixed(0)} ${(Hp+12).toFixed(0)}`:'0 24 640 262';
+ return `<svg class="gpic" viewBox="${vb}" preserveAspectRatio="xMidYMax meet" aria-hidden="true"><defs><linearGradient id="gb${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${car.c1}"/><stop offset="1" stop-color="${car.c2}"/></linearGradient><clipPath id="gc${u}"><path d="${tf(P.p)}"/></clipPath></defs><ellipse cx="320" cy="${G+3}" rx="${(Lp*.52).toFixed(0)}" ry="7" fill="rgba(0,0,0,.25)"/><path d="${tf(P.p)}" fill="url(#gb${u})"/><g clip-path="url(#gc${u})"><path d="${tf(P.g)}" fill="#3a4a57"/><path d="${tf('M0,.09 L1,.09 L1,.15 L0,.15 Z')}" fill="rgba(0,0,0,.35)"/><path d="${tf('M.955,.53 L.993,.5 L.993,.45 L.955,.47 Z')}" fill="#fff6d8"/><path d="${tf(`M${P.tl[0]},${P.tl[1]} L${P.tl[2]},${P.tl[1]} L${P.tl[2]},${P.tl[3]} L${P.tl[0]},${P.tl[3]} Z`)}" fill="#c4231b"/></g>${wh(rx)}${wh(fx)}</svg>`}
+const engTxt=cfg=>{const c=by(CARS,cfg.car),e=by(ENG,cfg.eng);return cfg.eng===c.eng?`エンジンは純正（${e.mk} ${e.nm}・${e.ps}PS）`:`エンジン：${e.mk} ${e.nm}（${e.ps}PS）`};
+function gaCard(h,i,closed){const c=by(CARS,h.cfg.car),t=by(TY,h.cfg.ty),g=by(GB,h.cfg.gb);
+ return `<div class="gcard r-${h.r}${closed?' new':' open'}" data-i="${i}"><div class="gin">
+ <div class="gface gback" role="button" tabindex="0" aria-label="${i+1}枚目をめくる">?<small>${h.r==='N'||h.r==='R'?'':'光っている…'}</small></div>
+ <div class="gface gfront"><div class="grar">${h.r}<b>${stars(h.r)}</b></div>${carPic(c,'h'+i)}
+ <div class="gnm">${esc(c.nm)}</div><div class="gen">${esc(engTxt(h.cfg))}<br>${esc(g.nm)}・${esc(t.nm)}</div>
+ <div class="gt"><small>0-100km/h</small>${fmtM('t100',h.v)}</div><button type="button" data-try="${i}">この組み合わせを試す</button></div></div></div>`}
+function gaStop(){gaTimers.forEach(clearTimeout);gaTimers=[];gaAnim=0;$('gaSkip').hidden=true;document.querySelectorAll('#gaCards .gcard').forEach(x=>{x.classList.add('open');x.classList.remove('new')})}
+function gaOpen(el){if(!el||el.classList.contains('open'))return;el.classList.add('open');if(RORD[st.gaHand[+el.dataset.i].r]>=2){el.classList.add('flash')}
+ if(!document.querySelector('#gaCards .gcard:not(.open)')){gaAnim=0;$('gaSkip').hidden=true;$('gaMsg').textContent=gaEnd}}
+function gaDraw(from){const H=st.gaHand||[];const anim=from!=null;
+ $('gaCards').innerHTML=H.length?H.map((h,i)=>gaCard(h,i,anim&&i>=from)).join(''):'<p class="note">まだ何も出ていません。「1回まわす」か「10連ガチャ」を押してください。</p>';
+ $('gaCnt').textContent=H.length?`（${H.length}台）`:'';$('gaRace').hidden=H.length<2;$('gaClr').hidden=!H.length;
+ const b=st.gaBest;$('gaDex').textContent=`図鑑：これまでに出た車 ${st.gaDex.length}／${CARS.length}台${b?`。今までで一番速かったのは ${by(CARS,b.car).nm} の ${fmtM('t100',b.v)}（${b.r}）です。`:''}`;
+ if(!anim)return;const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(reduce){gaStop();return}gaAnim=1;$('gaSkip').hidden=false;let d=400;
+ [...document.querySelectorAll('#gaCards .gcard:not(.open)')].forEach(el=>{const r=RORD[H[+el.dataset.i].r];d+=r>=3?900:r>=2?600:300;gaTimers.push(setTimeout(()=>gaOpen(el),d))})}
+$('ga1').addEventListener('click',()=>gaPull(1));$('ga10').addEventListener('click',()=>gaPull(10));
+$('gaSkip').addEventListener('click',()=>{gaStop();$('gaMsg').textContent=gaEnd});
+$('gaClr').addEventListener('click',()=>{gaStop();st.gaHand=[];save();gaDraw();$('gaRes').innerHTML='';$('gaTrack').innerHTML='';$('gaMsg').textContent='手持ちを空にしました。'});
+$('gaCards').addEventListener('click',ev=>{const t=ev.target.closest('button[data-try]');if(t){const h=st.gaHand[+t.dataset.try];apply(h.cfg,`ガチャで出た組み合わせ（${by(CARS,h.cfg.car).nm}）に切り替えました。`);$('verdict')?.scrollIntoView?.({behavior:'smooth',block:'start'});return}
+ const b=ev.target.closest('.gback');if(b)gaOpen(b.closest('.gcard'))});
+$('gaCards').addEventListener('keydown',ev=>{if((ev.key==='Enter'||ev.key===' ')&&ev.target.classList.contains('gback')){ev.preventDefault();gaOpen(ev.target.closest('.gcard'))}});
+const GAK={gaWhat:'what',gaCmk:'cmk',gaCat:'cat',gaCdec:'cdec',gaPm:'pm',gaEk:'ek',gaCyl:'cyl',gaSw:'sw',gaGb:'gb',gaTy:'ty',gaPity:'pity',gaUniq:'uniq',gaEv:'ev',gaSf:'sf',gaSl:'sl',gaPp:'pp'};
+for(const [id,k] of Object.entries(GAK))$(id).addEventListener('change',ev=>{st.ga[k]=ev.target.type==='checkbox'?ev.target.checked:ev.target.value;save();if(!['ev','sf','sl','pp'].includes(k)){$('gaMsg').textContent='';gachaUI()}});
+$('gaReset').addEventListener('click',()=>{const {ev,sf,sl,pp}=st.ga;st.ga=Object.assign({},GA0,{ev,sf,sl,pp});save();$('gaMsg').textContent='';gachaUI()});
+// race
+const condCfg=(cfg,c)=>Object.assign({},cfg,{mus:SURF[c.sf][1],sl:+c.sl,add:+c.pp});
+const condTxt=c=>`${MET[c.ev][0]}・${SURF[c.sf][0]}・${SLOPE[c.sl]}・${PPL[c.pp]}`;
+function raceRank(c){return st.gaHand.map((h,i)=>({i,h,v:metric(condCfg(h.cfg,c),c.ev)})).sort((a,b)=>a.v==null&&b.v==null?0:better(c.ev,a.v,b.v)?-1:1)}
+const resRow=(x,k,extra)=>{const c=by(CARS,x.h.cfg.car);return `<tr class="p${k+1}"><td>${k+1}位</td><td><b>${esc(c.nm)}</b><br><span class="note">${esc(engTxt(x.h.cfg))}</span></td><td>${extra}</td><td><button type="button" class="btn" data-try="${x.i}">試す</button></td></tr>`};
+function gaRace(){cancelAnimationFrame(gaRaf);const c={...st.ga},R=raceRank(c),H=st.gaHand,ev=c.ev,hi=HIGH.has(ev),pw=ev==='pwr',dist=ev==='t400'||ev==='t1000';
+ const place=new Map(R.map((x,k)=>[x.i,k]));
+ $('gaTrack').innerHTML=H.map((h,i)=>`<div class="lane" id="ln${i}"><i>${carPic(by(CARS,h.cfg.car),'l'+i,1)}</i><span>${esc(by(CARS,h.cfg.car).nm)}</span></div>`).join('');
+ $('gaRes').innerHTML=`<p class="note" style="margin:8px 0 0">${esc(condTxt(c))}でスタートします…</p>`;
+ const vals=R.map(x=>x.v).filter(v=>v!=null),done=()=>{$('gaRes').innerHTML=`<p style="margin:10px 0 0;font-weight:700">${esc(condTxt(c))}の結果です。優勝は${esc(by(CARS,R[0].h.cfg.car).nm)}でした。</p><table class="gares"><thead><tr><th>順位</th><th>車と部品</th><th>結果</th><th></th></tr></thead><tbody>${R.map((x,k)=>resRow(x,k,fmtM(ev,x.v))).join('')}</tbody></table>`};
+ const trace=dist?H.map(h=>sim(Object.assign(condCfg(h.cfg,c),{goal:{x:ev==='t400'?400:1000}}),'xt')):null,goalX=ev==='t400'?400:1000;
+ const maxT=vals.length?Math.max(...vals):1,minV=vals.length?Math.min(...vals):1,D=hi||pw?2600:5200,k=hi||pw?1:D/maxT;
+ const frac=(i,t)=>{const x=R[place.get(i)];if(hi)return x.v==null?0:Math.min(1,t/D)*(x.v/Math.max(...vals));if(pw)return x.v==null?0:Math.min(1,t/D)*(minV/x.v);const T=t/k;
+  if(x.v==null)return Math.min(.85,.85*T/maxT);if(T>=x.v)return 1;if(dist){const tr=trace[i].xt;let j=0;while(j<tr.length-1&&tr[j+1][0]<T)j++;return Math.min(1,(tr[j]?tr[j][1]:0)/goalX)}return Math.min(1,Math.pow(T/x.v,1.6))};
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,t0=performance.now();
+ const step=now=>{const t=reduce?1e9:now-t0;let all=true;H.forEach((h,i)=>{const f=frac(i,t),el=$('ln'+i);if(!el)return;const w=el.clientWidth-68;el.firstChild.style.transform=`translateX(${Math.max(0,f*w)}px)`;const x=R[place.get(i)],fin=hi||pw?t>=D:(x.v!=null&&f>=1);if(fin&&!el.classList.contains('done')){el.classList.add('done');el.lastChild.textContent=`${place.get(i)+1}位 ${by(CARS,h.cfg.car).nm}・${fmtM(ev,x.v)}`}if(!fin&&x.v!=null)all=false});
+  if(all||t>D+400){H.forEach((h,i)=>{const el=$('ln'+i),x=R[place.get(i)];if(el&&!el.classList.contains('done')){el.classList.add('done');el.lastChild.textContent=`${place.get(i)+1}位 ${by(CARS,h.cfg.car).nm}・${fmtM(ev,x.v)}`}});done();return}gaRaf=requestAnimationFrame(step)};
+ gaRaf=requestAnimationFrame(step)}
+let gaRaf=0;
+function gaRandCond(){const ev=pick(['t100','t100','t400','t400','t1000','vmax','pass','t60','t200','g0']),sf=pick(['dry','dry','dry','wet','wet','snow','ice']),sl=pick(['0','0','0','.05','.1','.2']),pp=pick(['0','0','150','300','500']);return{ev,sf,sl,pp}}
+$('gaGo').addEventListener('click',gaRace);
+$('gaRnd').addEventListener('click',()=>{Object.assign(st.ga,gaRandCond());save();gachaUI();gaRace()});
+$('gaGp').addEventListener('click',()=>{cancelAnimationFrame(gaRaf);$('gaTrack').innerHTML='';const PTS=[25,18,15,12,10,8,6,4,2,1],H=st.gaHand,pts=H.map(()=>0),wins=H.map(()=>0),rounds=[];
+ for(let r=0;r<5;r++){const c=gaRandCond(),R=raceRank(c);R.forEach((x,k)=>{if(x.v!=null)pts[x.i]+=PTS[k]||0});if(R[0].v!=null)wins[R[0].i]++;rounds.push([c,R[0]])}
+ const S=H.map((h,i)=>({i,h,p:pts[i],w:wins[i]})).sort((a,b)=>b.p-a.p||b.w-a.w);
+ $('gaRes').innerHTML=`<p style="margin:10px 0 0;font-weight:700">グランプリの総合優勝は${esc(by(CARS,S[0].h.cfg.car).nm)}で、${S[0].p}ポイントでした。</p>
+ <table class="gares"><thead><tr><th>順位</th><th>車と部品</th><th>ポイント</th><th></th></tr></thead><tbody>${S.map((x,k)=>resRow(x,k,`${x.p}点${x.w?`<br><span class="note">優勝${x.w}回</span>`:''}`)).join('')}</tbody></table>
+ <p class="note" style="margin:10px 0 4px">各レースの条件と優勝した車（1位25点、2位18点、3位15点…10位1点。届かなかった車は0点）</p><ol class="note" style="margin:0;padding-inline-start:1.4em">${rounds.map(([c,w])=>`<li>${esc(condTxt(c))}：${esc(by(CARS,w.h.cfg.car).nm)}（${fmtM(c.ev,w.v)}）</li>`).join('')}</ol>`});
+$('gaRes').addEventListener('click',ev=>{const t=ev.target.closest('button[data-try]');if(!t)return;const h=st.gaHand[+t.dataset.try];apply(h.cfg,`レースに出た組み合わせ（${by(CARS,h.cfg.car).nm}）に切り替えました。`);$('verdict')?.scrollIntoView?.({behavior:'smooth',block:'start'})});
+
 function fixGb(){const e=by(ENG,st.eng),g=by(GB,st.gb);if(e.el&&!g.el)st.gb='eunit';else if(!e.el&&g.el){const c=by(CARS,st.car);st.gb=c.gbAlt||'gr86at'}}
 function setCar(id){const c=by(CARS,id);Object.assign(st,{car:id,cmk:c.mk,eng:c.eng,gb:c.gb,ty:c.ty,light:0});partSel();save();render();presets()}
 function save(){window.claude?.hot?.snapshot?.(()=>st)}
