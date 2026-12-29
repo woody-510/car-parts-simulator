@@ -39,6 +39,14 @@ a{color:var(--acc)}
 .parts label{display:block;font-size:14px;color:var(--heroSub);margin-bottom:4px}
 select{width:100%;font:16px "Noto Sans JP",sans-serif;min-height:44px;padding:8px 10px;border-radius:8px;border:1px solid #4a5058;background:#2d3238;color:var(--heroInk)}
 .row{display:flex;gap:10px;align-items:center}
+.quick{border-top:1px solid #4a5058;padding-top:12px}
+.qh{font-size:14px;color:var(--heroSub);margin-bottom:6px;font-weight:700}
+.qbtns{display:flex;flex-wrap:wrap;gap:6px}
+.qbtns button{font:500 14px "Noto Sans JP",sans-serif;min-height:40px;padding:6px 12px;border-radius:999px;border:1px solid #4a5058;background:transparent;color:var(--heroInk);cursor:pointer}
+.qbtns button.slow{border-style:dashed}
+.qbtns button.on{border-color:var(--acc);background:rgba(255,91,75,.18)}
+.qbtns button:disabled{opacity:.45;cursor:wait}
+.qmsg{margin:8px 0 0;font-size:14px;color:var(--heroInk);min-height:1.3em}
 .pair{display:grid;grid-template-columns:minmax(6.5em,.3fr) minmax(6em,.25fr) minmax(0,1fr);gap:8px}
 [hidden]{display:none!important}
 .grade{margin-top:0}.grade button{min-height:38px;font-size:14px}
@@ -207,6 +215,7 @@ ul{margin:0;padding-left:1.2em}li{margin-bottom:6px;max-width:75ch}
     <div><label for="tire">タイヤ（メーカー → 年代 → グリップの高い順）</label><div class="pair"><select id="tireMk" aria-label="タイヤのメーカー"></select><select id="tireDec" aria-label="タイヤの年代"></select><select id="tire"></select></div></div>
     <div><label for="light">軽量化</label><div class="row"><input type="range" id="light" min="0" max="150" step="5" value="0"><span class="lv" id="lv">0 kg</span></div></div>
     <div><button class="btn" id="reset" type="button">この車の標準構成に戻す</button></div>
+    <div class="quick"><div class="qh">この車にワンタップで付ける</div><div class="qbtns" id="qbtns"></div><p class="qmsg" id="qMsg" aria-live="polite"></p></div>
    </div>
   </div>
  </div>
@@ -1581,7 +1590,7 @@ function presets(){
  st.rmk=st.rmk||'すべて';st.rcat=st.rcat||'すべて';
  
 
- rankUI();gachaUI();tabsUI();
+ rankUI();gachaUI();tabsUI();quickUI();
  const w=GLOBAL_BEST;$('gText').textContent=`${by(CARS,w.cfg.car).nm}に${label(w)}を付けると${w.v.toFixed(2)}秒です。軽い4WD車に強力なエンジンと一番グリップの高いタイヤを付けると、タイヤが滑らない限界で頭打ちになり、ハスラーやタント、フロンクスなども同じ秒数になります（ページを作ったときに計算した結果です）。`;
  {const a=GLOBAL_WORST.t100,b=GLOBAL_WORST.vmax;$('wText').textContent=`0-100km/hが一番遅いのは、${by(CARS,a.cfg.car).nm}に${label(a)}を付けた${a.v.toFixed(1)}秒です。最高速が一番低いのは、${by(CARS,b.cfg.car).nm}に${label(b)}を付けた${b.v}km/hで、100km/hに届きません。重い車に非力なエンジンと合わない変速機を付けるとこうなります（ページを作ったときに、重い車と非力なエンジンを中心に計算した結果です）。`}
  $('pre').innerHTML=FUN.map((p,i)=>`<button type="button" data-f="${i}">${esc(p[0])}</button>`).join('');
@@ -1819,7 +1828,7 @@ $('gaGp').addEventListener('click',()=>{cancelAnimationFrame(gaRaf);$('gaSlots')
 $('gaRes').addEventListener('click',ev=>{const t=ev.target.closest('button[data-try]');if(!t)return;const h=st.gaHand[+t.dataset.try];apply(h.cfg,`レースに出た組み合わせ（${by(CARS,h.cfg.car).nm}）に切り替えました。`);$('verdict')?.scrollIntoView?.({behavior:'smooth',block:'start'})});
 
 function fixGb(){const e=by(ENG,st.eng),g=by(GB,st.gb);if(e.el&&!g.el)st.gb='eunit';else if(!e.el&&g.el){const c=by(CARS,st.car);st.gb=c.gbAlt||'gr86at'}}
-function setCar(id){const c=by(CARS,id);Object.assign(st,{car:id,cmk:c.mk,eng:c.eng,gb:c.gb,ty:c.ty,light:0});partSel();save();render();presets()}
+function setCar(id){const c=by(CARS,id);Object.assign(st,{car:id,cmk:c.mk,eng:c.eng,gb:c.gb,ty:c.ty,light:0,pccar:id,pcmk:c.mk});if(st.pmode==='pick')st.pmode='cur';qOn='';$('qMsg').textContent='';partSel();save();render();presets();quickUI()}
 function save(){window.claude?.hot?.snapshot?.(()=>st)}
 $('tabs').addEventListener('click',ev=>{const b=ev.target.closest('button[data-c]');if(b)setCar(b.dataset.c)});
 $('grades').addEventListener('click',ev=>{const b=ev.target.closest('button[data-c]');if(b)setCar(b.dataset.c)});
@@ -1840,6 +1849,24 @@ $('gb').addEventListener('change',ev=>{st.gb=ev.target.value;save();render()});
 $('tire').addEventListener('change',ev=>{st.ty=ev.target.value;save();render()});
 $('light').addEventListener('input',ev=>{st.light=+ev.target.value;save();render()});
 $('reset').addEventListener('click',()=>setCar(st.car));
+// quick presets for the selected car
+var QB=[['f100','0-100km/hが一番速い','t100','all'],['s100','同じメーカーの部品だけで0-100km/h最速','t100','same'],['fvmax','最高速が一番出る','vmax','all'],['svmax','同じメーカーの部品だけで最高速','vmax','same'],['f400','0-400mが一番速い','t400','all'],['fpass','追い越し加速が一番速い','pass','all'],['fg0','発進Gが一番大きい','g0','all'],['maxps','一番パワーのあるエンジンを載せる','t100','maxps'],['w100','0-100km/hを一番遅くする','t100','slow'],['wvmax','最高速を一番低くする','vmax','slow']];
+var QC=new Map(),qBusy=false,qOn='';
+function quickUI(){if(!QB)return;const car=st.car&&by(CARS,st.car);if(!car)return;$('qbtns').innerHTML=QB.map(([id,t,,sc])=>`<button type="button" data-q="${id}" class="${sc==='slow'?'slow':''}${id===qOn?' on':''}"${qBusy?' disabled':''}>${esc(t)}</button>`).join('')}
+function quickRun(id){if(qBusy)return;const car=by(CARS,st.car),[,t,key,sc]=QB.find(x=>x[0]===id),ck=car.id+'|'+id;
+ const go=r=>{qBusy=false;if(!r){qOn='';quickUI();$('qMsg').textContent='この条件では組み合わせを作れませんでした。';return}
+  apply(r.cfg,`「${t}」に切り替えました。`);qOn=id;quickUI();const val=sc==='slow'?sFmt(key,r):fmtM(key,r.v);
+  $('qMsg').textContent=`${t}：${label(r)}で、${MET[key][0]}は${val}です${r.loose?'（同じメーカーの変速機では作れないので、変速機はすべての中から選びました）':''}。`};
+ if(QC.has(ck))return go(QC.get(ck));
+ qBusy=true;quickUI();$('qMsg').textContent='計算しています…';
+ setTimeout(()=>{let r=null;try{
+  if(sc==='all')r=best(car.id,ALL,key);
+  else if(sc==='slow')r=best(car.id,ALL,key,12,2,true);
+  else if(sc==='same'){const f={e:SAME.e,g:(g,c)=>g.el||SAME.g(g,c)};r=best(car.id,f,key);if(!r){r=best(car.id,{e:SAME.e,g:()=>1},key);if(r)r.loose=1}}
+  else{const e=[...ENG].sort((a,b)=>b.ps-a.ps||a.kg-b.kg)[0];r=best(car.id,{e:x=>x.id===e.id,g:()=>1},key,1,2)}
+ }catch(err){r=null}if(r)QC.set(ck,r);go(r)},30)}
+$('qbtns').addEventListener('click',ev=>{const b=ev.target.closest('button[data-q]');if(b)quickRun(b.dataset.q)});
+
 const ro=new ResizeObserver(()=>render());
 function start(d){if(d&&d.car&&by(CARS,d.car))st=Object.assign(st,d);else if(d&&d.cmk&&CARS.some(c=>c.mk===d.cmk))st.cmk=d.cmk;
  if(st.car){const c=by(CARS,st.car);st.cmk=c.mk;if(!by(ENG,st.eng)||!by(GB,st.gb)||!by(TY,st.ty))Object.assign(st,{eng:c.eng,gb:c.gb,ty:c.ty});if(!st.edec||st.emk==='すべて'&&st.edec==='すべて')partSel()}
